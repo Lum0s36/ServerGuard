@@ -83,11 +83,11 @@ async function ping(c) {
   }
 }
 
-/** One login attempt: 'passed' (server talked to us) | 'dropped' (closed silently) | 'kicked' (with reason). */
+/** One login attempt: 'passed' (server sent bytes, whatever they were) | 'dropped' (closed without a single byte) | 'kicked' (readable reason). */
 function login(c, username, auth = 'offline') {
   return new Promise((resolve) => {
     let done = false
-    let sawPacket = false
+    let bytes = 0
     const client = mc.createClient({ host: c.host, port: c.port, username, version: c.version, auth, hideErrors: true, closeTimeout: 8000 })
     const finish = (r) => {
       if (done) return
@@ -96,18 +96,20 @@ function login(c, username, auth = 'offline') {
       try { client.end() } catch { /* already closed */ }
       resolve(r)
     }
-    const timer = setTimeout(() => finish({ result: 'dropped', detail: 'timeout' }), 10000)
-    client.on('packet', () => { sawPacket = true })
+    // byte count decides: a client of another version may not understand the answer, but an answer proves the server did not drop us
+    const closed = (why) => finish(bytes > 0 ? { result: 'passed', detail: `answered (${bytes} bytes), ${why}` } : { result: 'dropped', detail: why })
+    const timer = setTimeout(() => closed('timeout'), 10000)
+    client.on('connect', () => client.socket.on('data', (d) => { bytes += d.length }))
     client.on('encryption_begin', () => finish({ result: 'passed', detail: 'encryption request (online-mode)' }))
     client.on('success', () => finish({ result: 'passed', detail: 'logged in' }))
     for (const ev of ['disconnect', 'kick_disconnect']) {
       client.on(ev, (p) => {
         const reason = text(p.reason)
-        finish(reason ? { result: 'kicked', detail: reason } : { result: 'dropped', detail: 'empty disconnect' })
+        finish(reason ? { result: 'kicked', detail: reason } : { result: 'passed', detail: 'empty disconnect' })
       })
     }
-    client.on('error', (e) => finish({ result: 'dropped', detail: e.code ?? e.message }))
-    client.on('end', () => finish({ result: sawPacket ? 'passed' : 'dropped', detail: 'connection closed' }))
+    client.on('error', (e) => closed(e.code ?? e.message))
+    client.on('end', () => closed('connection closed'))
   })
 }
 
