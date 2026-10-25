@@ -1,16 +1,35 @@
 #!/usr/bin/env node
 // Interactive black-box tests for ServerGuard against a live server. See tests/README.md.
 // Test mode is enabled on the server for the run and switched off again on exit or Ctrl+C.
-import mc from 'minecraft-protocol'
+import { createRequire } from 'node:module'
+import fs from 'node:fs'
 import net from 'node:net'
+import path from 'node:path'
 import readline from 'node:readline/promises'
 
+// minecraft-protocol has no data for 26.3 yet: reuse the 26.1 data under the 26.3 protocol number
+const require = createRequire(import.meta.url)
+const mcData = require('minecraft-data/data.js')
+mcData.pc['26.3'] ??= { ...mcData.pc['26.1'], version: { version: 777, minecraftVersion: '26.3', majorVersion: '26.3', releaseType: 'release', usesNetty: true, dataVersion: 5023 } }
+const mc = require('minecraft-protocol')
+
+// --key value flags; --yes takes every default without asking (fully automatic run)
+const A = {}
+for (let i = 2; i < process.argv.length; i++) {
+  if (!process.argv[i].startsWith('--')) continue
+  const k = process.argv[i].slice(2)
+  const next = process.argv[i + 1]
+  A[k] = next === undefined || next.startsWith('--') ? 'true' : (i++, next)
+}
+
 const rl = readline.createInterface({ input: process.stdin, output: process.stdout })
-const ask = async (q, def) => {
+const ask = async (q, def, key) => {
+  if (key && A[key] !== undefined) return A[key]
+  if (A.yes && def !== undefined) return String(def)
   const a = (await rl.question(def === undefined ? `${q}: ` : `${q} [${def}]: `)).trim()
   return a === '' && def !== undefined ? String(def) : a
 }
-const yes = async (q, def) => /^y/i.test(await ask(`${q} (y/n)`, def ? 'y' : 'n'))
+const yes = async (q, def, key) => /^(y|true)/i.test(await ask(`${q} (y/n)`, def ? 'y' : 'n', key))
 
 const ok = (m) => console.log(`  PASS  ${m}`)
 const bad = (m) => console.log(`  FAIL  ${m}`)
@@ -133,8 +152,8 @@ async function flood(name, count, attempt) {
 }
 
 async function unlisted(c) {
-  const auth = await ask('Auth for the unlisted login (offline = offline-mode server, microsoft = real account NOT on the whitelist)', 'offline')
-  const name = await ask('Username (empty = random bot-like name, ignored for microsoft)', '')
+  const auth = await ask('Auth for the unlisted login (offline = offline-mode server, microsoft = real account NOT on the whitelist)', 'offline', 'auth')
+  const name = await ask('Username (empty = random bot-like name, ignored for microsoft)', '', 'username')
   const user = name || `Bot${Math.floor(100000 + Math.random() * 900000)}`
   console.log(`unlisted: login as ${user} (auth ${auth})`)
   const first = await login(c, user, auth)
@@ -158,41 +177,84 @@ async function unlisted(c) {
   return false
 }
 
+// ---- test mode control ----
+const logCount = (dir, needle) => {
+  try {
+    return fs.readFileSync(path.join(dir, 'logs', 'latest.log'), 'utf8').split(needle).length - 1
+  } catch {
+    return -1
+  }
+}
+
+/** File trigger: the mod switches test mode on while config/serverguard-test.flag exists. Confirmed via the server log. */
+function fileControl(dir) {
+  const flag = path.join(dir, 'config', 'serverguard-test.flag')
+  const set = async (on) => {
+    const needle = on ? 'Test mode ON' : 'Test mode OFF'
+    const before = logCount(dir, needle)
+    if (on) fs.writeFileSync(flag, 'ServerGuard test run')
+    else fs.rmSync(flag, { force: true })
+    for (let i = 0; i < 40; i++) {
+      await sleep(250)
+      if (before < 0) { console.log(`  test mode ${on ? 'ON' : 'OFF'} requested (no server log to confirm)`); return }
+      if (logCount(dir, needle) > before) { console.log(`  test mode ${on ? 'ON' : 'OFF'} (confirmed in server log)`); return }
+    }
+    throw new Error(`server did not confirm "${needle}" in logs/latest.log within 10 s (mod outdated or wrong folder?)`)
+  }
+  return { on: () => set(true), off: () => set(false), close() {} }
+}
+
+/** RCON: runs the testmode commands. */
+async function rconControl(host, port, password) {
+  const rcon = await rconConnect(host, port, password)
+  console.log('  RCON connected')
+  const run = async (m) => console.log(`  > serverguard testmode ${m}: ${(await rcon.run(`serverguard testmode ${m}`)) || 'ok'}`)
+  return { on: () => run('on'), off: () => run('off'), close: () => rcon.close() }
+}
+
+/** Manual: the user types the commands into the server console. */
+function manualControl() {
+  const run = (m) => ask(`Run in the server console: serverguard testmode ${m}   (Enter when done)`, '')
+  return { on: () => run('on'), off: () => run('off'), close() {} }
+}
+
+async function chooseControl(c) {
+  const dir = await ask('Server folder on this PC for automatic test mode (empty = no)', process.env.SERVERGUARD_DIR ?? '', 'server-dir')
+  if (dir) {
+    if (!fs.existsSync(path.join(dir, 'config'))) throw new Error(`no config folder in ${dir}`)
+    return fileControl(dir)
+  }
+  if (await yes('Use RCON to switch test mode (enable-rcon=true)', false, 'rcon')) {
+    return rconControl(c.host, Number(await ask('RCON port', 25575, 'rcon-port')), await ask('RCON password', undefined, 'rcon-password'))
+  }
+  return manualControl()
+}
+
 // ---- main ----
 async function main() {
   console.log('ServerGuard live test. Test mode is switched on for the run and off again at the end.\n')
   const c = {
-    host: await ask('Server host', 'localhost'),
-    port: Number(await ask('Server port', 25565)),
-    version: await ask('Client protocol version (lib supports up to 26.1)', '26.1')
+    host: await ask('Server host', 'localhost', 'host'),
+    port: Number(await ask('Server port', 25565, 'port')),
+    version: await ask('Client Minecraft version', '26.3', 'version')
   }
+  const wanted = A.tests?.split(',')
+  const want = async (key, q, def) => (wanted ? wanted.includes(key) : yes(q, def))
   const tests = []
-  if (await yes('Ping flood test', true)) tests.push(['ping-flood', () => flood('ping-flood', 40, () => ping(c))])
-  if (await yes('Login flood test', true)) tests.push(['login-flood', () => flood('login-flood', 15, (i) => login(c, `SgTest${i}`))])
-  if (await yes('Unlisted-name ban test (needs a non-whitelisted account on online-mode servers)', false)) tests.push(['unlisted', () => unlisted(c)])
+  if (await want('ping', 'Ping flood test', true)) tests.push(['ping-flood', () => flood('ping-flood', 40, () => ping(c))])
+  if (await want('login', 'Login flood test', true)) tests.push(['login-flood', () => flood('login-flood', 15, (i) => login(c, `SgTest${i}`))])
+  if (await want('unlisted', 'Unlisted-name ban test (needs a non-whitelisted account on online-mode servers)', false)) tests.push(['unlisted', () => unlisted(c)])
   if (tests.length === 0) return 0
 
-  let rcon = null
-  if (await yes('Use RCON to switch test mode automatically (enable-rcon=true)', false)) {
-    rcon = await rconConnect(c.host, Number(await ask('RCON port', 25575)), await ask('RCON password'))
-    console.log('  RCON connected')
-  }
-  const cmd = async (command) => {
-    if (rcon) {
-      console.log(`  > ${command}: ${(await rcon.run(command)) || 'ok'}`)
-    } else {
-      await ask(`Run in the server console: ${command}   (Enter when done)`, '')
-    }
-  }
-
+  const ctl = await chooseControl(c)
   let on = false
   const restore = async () => {
     if (!on) return
     on = false
     try {
-      await cmd('serverguard testmode off')
+      await ctl.off()
     } catch (e) {
-      console.log(`Could not switch test mode off (${e.message}). Run "serverguard testmode off" in the server console; it ends by itself after 15 min.`)
+      console.log(`Could not switch test mode off (${e.message}). It ends by itself after 15 min; or run "serverguard testmode off" / delete config/serverguard-test.flag.`)
     }
   }
   // Ctrl+C / termination: revert, then leave
@@ -202,16 +264,16 @@ async function main() {
 
   let allPass = true
   try {
-    await cmd('serverguard testmode on')
+    await ctl.on()
     on = true
-    for (const [name, fn] of tests) {
+    for (const [i, [, fn]] of tests.entries()) {
       // off/on clears blocks and pardons test bans between tests
-      if (tests[0][0] !== name) { await cmd('serverguard testmode off'); await cmd('serverguard testmode on') }
+      if (i > 0) { await ctl.off(); await ctl.on() }
       allPass = (await fn()) && allPass
     }
   } finally {
     await restore()
-    rcon?.close()
+    ctl.close()
   }
   console.log(allPass ? '\nAll tests passed.' : '\nSome tests failed.')
   return allPass ? 0 : 1

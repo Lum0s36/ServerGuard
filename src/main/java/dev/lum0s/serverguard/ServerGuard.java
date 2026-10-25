@@ -1,5 +1,6 @@
 package dev.lum0s.serverguard;
 
+import java.nio.file.Files;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -36,6 +37,13 @@ public class ServerGuard implements ModInitializer {
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			if (server.getTickCount() % 1200 == 0) {
 				Guard.cleanup();
+			}
+			if (server.getTickCount() % 20 == 0) {
+				// test script trigger: file present = test mode on
+				boolean flag = Files.exists(Guard.testFlag());
+				if (flag != Guard.testMode()) {
+					Guard.setTestMode(server, flag);
+				}
 			}
 		});
 		CommandRegistrationCallback.EVENT.register((d, ctx, sel) -> d.register(Commands.literal("serverguard")

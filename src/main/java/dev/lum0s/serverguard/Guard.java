@@ -1,13 +1,17 @@
 package dev.lum0s.serverguard;
 
+import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Date;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -216,6 +220,11 @@ public final class Guard {
 		});
 	}
 
+	/** Trigger file of the test script: exists = test mode on. */
+	public static Path testFlag() {
+		return FabricLoader.getInstance().getConfigDir().resolve("serverguard-test.flag");
+	}
+
 	/** True while test mode makes loopback/LAN subject to the guard. */
 	public static boolean testMode() {
 		return System.currentTimeMillis() < testUntil;
@@ -229,6 +238,11 @@ public final class Guard {
 			return;
 		}
 		testUntil = 0;
+		try {
+			Files.deleteIfExists(testFlag());
+		} catch (IOException e) {
+			ServerGuard.LOGGER.warn("Test flag delete failed", e);
+		}
 		IpBanList list = server.getPlayerList().getIpBans();
 		for (String ip : TEST_BANS) {
 			list.remove(ip);
