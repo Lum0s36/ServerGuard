@@ -25,7 +25,12 @@ public class ServerGuard implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		ServerLifecycleEvents.SERVER_STARTED.register(s -> server = s);
-		ServerLifecycleEvents.SERVER_STOPPING.register(s -> server = null);
+		ServerLifecycleEvents.SERVER_STOPPING.register(s -> {
+			if (Guard.testMode()) {
+				Guard.setTestMode(s, false);
+			}
+			server = null;
+		});
 		GuardConfig.load();
 		TrustedIps.load();
 		ServerTickEvents.END_SERVER_TICK.register(server -> {

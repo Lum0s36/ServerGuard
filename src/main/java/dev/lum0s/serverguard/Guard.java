@@ -4,6 +4,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.util.Date;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
@@ -22,6 +23,9 @@ public final class Guard {
 	private static final AtomicLong BLOCKED_IPS = new AtomicLong();
 
 	private static final Pattern BOT_NAME = Pattern.compile("^[A-Za-z]{3,}_?\\d{3,}$|^[A-Za-z0-9_]{14,}$|^\\d+[A-Za-z_]*$");
+
+	private static final Set<String> TEST_BANS = ConcurrentHashMap.newKeySet();
+	private static volatile long testUntil;
 
 	private static final Object GLOBAL = new Object();
 	private static long globalSecond;
@@ -53,7 +57,7 @@ public final class Guard {
 	public static boolean isExempt(String ip) {
 		try {
 			InetAddress a = InetAddress.getByName(ip);
-			if (GuardConfig.get().exemptLocal && (a.isLoopbackAddress() || a.isSiteLocalAddress() || a.isLinkLocalAddress() || a.isAnyLocalAddress())) {
+			if (GuardConfig.get().exemptLocal && !testMode() && (a.isLoopbackAddress() || a.isSiteLocalAddress() || a.isLinkLocalAddress() || a.isAnyLocalAddress())) {
 				return true;
 			}
 		} catch (Exception e) {
@@ -212,8 +216,40 @@ public final class Guard {
 		});
 	}
 
+	/** True while test mode makes loopback/LAN subject to the guard. */
+	public static boolean testMode() {
+		return System.currentTimeMillis() < testUntil;
+	}
+
+	/** Runtime only, never saved: local IPs are guarded for up to 15 min; off pardons the IPs banned meanwhile. */
+	public static void setTestMode(MinecraftServer server, boolean on) {
+		if (on) {
+			testUntil = System.currentTimeMillis() + 15 * 60_000L;
+			alert(server, "Test mode ON (15 min max): local IPs are guarded");
+			return;
+		}
+		testUntil = 0;
+		IpBanList list = server.getPlayerList().getIpBans();
+		for (String ip : TEST_BANS) {
+			list.remove(ip);
+		}
+		try {
+			list.save();
+		} catch (Exception e) {
+			ServerGuard.LOGGER.warn("Ban list save failed", e);
+		}
+		alert(server, "Test mode OFF: " + TEST_BANS.size() + " test ban(s) pardoned, blocks cleared");
+		TEST_BANS.clear();
+		STATES.clear();
+		lockdownUntil = 0;
+	}
+
 	/** Server thread, occasional: drop idle entries. */
 	public static void cleanup() {
+		MinecraftServer srv = ServerGuard.server();
+		if (srv != null && testUntil != 0 && !testMode()) {
+			setTestMode(srv, false);
+		}
 		long now = System.currentTimeMillis();
 		STATES.values().removeIf(s -> {
 			synchronized (s) {
@@ -227,7 +263,7 @@ public final class Guard {
 		long left = Math.max(0, (lockdownUntil - System.currentTimeMillis()) / 1000L);
 		return "tracked IPs: " + STATES.size() + ", trusted IPs: " + TrustedIps.size()
 			+ ", dropped connections: " + DROPPED.get() + ", flood blocks: " + BLOCKED_IPS.get()
-			+ ", IP bans since start: " + BANNED.get() + ", lockdown: " + (left > 0 ? left + " s left" : "off");
+			+ ", IP bans since start: " + BANNED.get() + ", lockdown: " + (left > 0 ? left + " s left" : "off") + ", test mode: " + (testMode() ? "ON" : "off");
 	}
 
 	/** Clear temp blocks and lockdown. */

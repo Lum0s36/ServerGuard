@@ -39,6 +39,7 @@ Requires gamemaster permission level.
 | Command | What it does |
 |---------|--------------|
 | `/serverguard status` | Tracked and trusted IPs, dropped connections, flood blocks, bans, lockdown state |
+| `/serverguard testmode on\|off` | Guard loopback/LAN too (runtime only, max 15 min). Off pardons IPs banned during the test. Used by the test script |
 | `/serverguard reset` | Clears all temp blocks and the lockdown (bans stay) |
 
 To undo a ban use `/pardon-ip <ip>`.
@@ -53,7 +54,7 @@ The file `config/serverguard.json` is created on first start. Changes apply afte
 | `banHours` | 0 | Ban length in hours, 0 = permanent |
 | `protectTrustedIps` | true | Never auto-ban trusted IPs |
 | `trustDays` | 90 | Days until a trusted IP is forgotten |
-| `exemptLocal` | true | Loopback and LAN addresses are never throttled or banned. Set to false to test from the same network |
+| `exemptLocal` | true | Loopback and LAN addresses are never throttled or banned. Set to false to always guard local addresses |
 | `exemptIps` | [] | Extra IPs that are never throttled or banned |
 | `floodProtection` | true | Flood protection on or off |
 | `windowSeconds` | 10 | Rate window per IP |
@@ -75,7 +76,7 @@ Trusted IPs are stored in `config/serverguard-trusted.json`.
 
 ## Testing
 
-`tests/` has a black-box test script (Node.js and [minecraft-protocol](https://github.com/PrismarineJS/node-minecraft-protocol)) that checks the ping limit, the login limit and the unlisted-name ban against a live server. See [tests/README.md](tests/README.md).
+`tests/` has a black-box test script (Node.js and [minecraft-protocol](https://github.com/PrismarineJS/node-minecraft-protocol)) that checks the ping limit, the login limit and the unlisted-name ban against a live server. It asks for everything and switches test mode on and off by itself. See [tests/README.md](tests/README.md).
 
 ## Building
 
