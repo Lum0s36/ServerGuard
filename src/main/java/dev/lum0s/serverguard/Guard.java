@@ -53,7 +53,7 @@ public final class Guard {
 	public static boolean isExempt(String ip) {
 		try {
 			InetAddress a = InetAddress.getByName(ip);
-			if (a.isLoopbackAddress() || a.isSiteLocalAddress() || a.isLinkLocalAddress() || a.isAnyLocalAddress()) {
+			if (GuardConfig.get().exemptLocal && (a.isLoopbackAddress() || a.isSiteLocalAddress() || a.isLinkLocalAddress() || a.isAnyLocalAddress())) {
 				return true;
 			}
 		} catch (Exception e) {

@@ -53,6 +53,7 @@ The file `config/serverguard.json` is created on first start. Changes apply afte
 | `banHours` | 0 | Ban length in hours, 0 = permanent |
 | `protectTrustedIps` | true | Never auto-ban trusted IPs |
 | `trustDays` | 90 | Days until a trusted IP is forgotten |
+| `exemptLocal` | true | Loopback and LAN addresses are never throttled or banned. Set to false to test from the same network |
 | `exemptIps` | [] | Extra IPs that are never throttled or banned |
 | `floodProtection` | true | Flood protection on or off |
 | `windowSeconds` | 10 | Rate window per IP |
@@ -71,6 +72,10 @@ Trusted IPs are stored in `config/serverguard-trusted.json`.
 - **Limit:** ServerGuard works at application level. A volumetric DDoS has to be stopped by your router, provider or tunnel.
 - Behind a proxy or tunnel every player may share one IP. Add it to `exemptIps`, otherwise it can be throttled.
 - A player who mistypes the name once is banned unless the IP is trusted. Use `/pardon-ip`.
+
+## Testing
+
+`tests/` has a black-box test script (Node.js and [minecraft-protocol](https://github.com/PrismarineJS/node-minecraft-protocol)) that checks the ping limit, the login limit and the unlisted-name ban against a live server. See [tests/README.md](tests/README.md).
 
 ## Building
 

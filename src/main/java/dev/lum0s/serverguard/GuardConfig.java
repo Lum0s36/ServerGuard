@@ -22,6 +22,8 @@ public final class GuardConfig {
 	public boolean protectTrustedIps = true;
 	/** Days until a trusted IP is forgotten. */
 	public int trustDays = 90;
+	/** Loopback and LAN addresses are never throttled or banned. Turn off only to test from the same network. */
+	public boolean exemptLocal = true;
 	/** Extra IPs that are never throttled or auto-banned. */
 	public List<String> exemptIps = new ArrayList<>();
 

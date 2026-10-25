@@ -12,3 +12,4 @@ CLAUDE.md
 # local server data
 banned-ips.json
 serverguard-trusted.json
+node_modules/

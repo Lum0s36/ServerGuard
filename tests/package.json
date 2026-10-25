@@ -1,0 +1,13 @@
+{
+  "name": "serverguard-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Black-box tests for the ServerGuard mod, run against a live server",
+  "type": "module",
+  "scripts": {
+    "test": "node serverguard-test.mjs"
+  },
+  "dependencies": {
+    "minecraft-protocol": "^1.68.0"
+  }
+}
