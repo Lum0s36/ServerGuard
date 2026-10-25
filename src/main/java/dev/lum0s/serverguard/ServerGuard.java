@@ -44,6 +44,15 @@ public class ServerGuard implements ModInitializer {
 				c.getSource().sendSuccess(() -> Component.literal(Guard.status()), false);
 				return 1;
 			}))
+			.then(Commands.literal("testmode")
+				.then(Commands.literal("on").executes(c -> {
+					Guard.setTestMode(c.getSource().getServer(), true);
+					return 1;
+				}))
+				.then(Commands.literal("off").executes(c -> {
+					Guard.setTestMode(c.getSource().getServer(), false);
+					return 1;
+				})))
 			.then(Commands.literal("reset").executes(c -> {
 				Guard.reset();
 				c.getSource().sendSuccess(() -> Component.literal("Temp blocks and lockdown cleared"), true);
