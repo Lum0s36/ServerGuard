@@ -1,0 +1,25 @@
+{
+	"schemaVersion": 1,
+	"id": "serverguard",
+	"version": "${version}",
+	"name": "ServerGuard",
+	"description": "Server-only: IP ban on non-whitelisted login attempts and connection flood protection.",
+	"authors": [
+		"lum0s"
+	],
+	"license": "MIT",
+	"environment": "server",
+	"mixins": [
+		"serverguard.mixins.json"
+	],
+	"entrypoints": {
+		"main": [
+			"dev.lum0s.serverguard.ServerGuard"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.19.5",
+		"minecraft": "~26.3",
+		"fabric-api": "*"
+	}
+}

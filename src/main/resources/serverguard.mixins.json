@@ -1,0 +1,12 @@
+{
+	"required": true,
+	"package": "dev.lum0s.serverguard.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"mixins": [
+		"HandshakeMixin",
+		"PlayerListMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}
