@@ -1,6 +1,6 @@
 # ServerGuard
 ## Server-Side Only
-
+## YOUR MATES WILL BE IP-BANNED IF NOT WHITELISTED!
 Server-side protection against login spam and connection floods on a whitelisted Minecraft server.
 
 Fabric mod for **Minecraft 26.3**. **Server only**, do not install it on clients. Licensed under the [MIT License](LICENSE).
