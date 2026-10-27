@@ -1,4 +1,5 @@
 # ServerGuard
+## Server-Side Only
 
 Server-side protection against login spam and connection floods on a whitelisted Minecraft server.
 
