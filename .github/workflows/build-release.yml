@@ -4,9 +4,18 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version (empty = mod_version from gradle.properties)"
+        description: "Release version (empty = automatic: the next version after mod_version in gradle.properties)"
         required: false
         type: string
+      bump:
+        description: "Which part to raise when the version is automatic"
+        required: false
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+        default: patch
       prerelease:
         description: "Mark as pre-release"
         required: false
@@ -21,6 +30,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-java@v4
         with:
@@ -29,27 +40,66 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Automatic version: raise mod_version (patch by default) until the tag is free, so every run builds a new version.
       - name: Resolve version
         id: v
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          BUMP: ${{ inputs.bump }}
         run: |
-          VERSION="${{ inputs.version }}"
+          VERSION="${INPUT_VERSION#v}"
           if [ -z "$VERSION" ]; then
-            VERSION=$(grep '^mod_version=' gradle.properties | cut -d= -f2 | tr -d '\r')
+            CURRENT=$(grep '^mod_version=' gradle.properties | cut -d= -f2 | tr -d '\r')
+            CURRENT="${CURRENT%%-*}"
+            IFS=. read -r MAJOR MINOR PATCH <<< "$CURRENT"
+            MAJOR=${MAJOR:-0}; MINOR=${MINOR:-0}; PATCH=${PATCH:-0}
+            while : ; do
+              case "$BUMP" in
+                major) MAJOR=$((MAJOR + 1)); MINOR=0; PATCH=0 ;;
+                minor) MINOR=$((MINOR + 1)); PATCH=0 ;;
+                *) PATCH=$((PATCH + 1)) ;;
+              esac
+              VERSION="$MAJOR.$MINOR.$PATCH"
+              if ! git rev-parse -q --verify "refs/tags/v$VERSION" > /dev/null; then break; fi
+              BUMP=patch
+            done
           fi
-          VERSION="${VERSION#v}"
+          echo "Version: $VERSION"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Build
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
         run: |
           chmod +x gradlew
-          ./gradlew build -Pmod_version=${{ steps.v.outputs.version }}
+          ./gradlew build -Pmod_version="$VERSION"
 
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
+          PRERELEASE: ${{ inputs.prerelease }}
         run: |
-          V="${{ steps.v.outputs.version }}"
           FLAGS=""
-          if [ "${{ inputs.prerelease }}" = "true" ]; then FLAGS="--prerelease"; fi
-          gh release create "v$V" "build/libs/serverguard-$V.jar" \
-            --title "ServerGuard $V" --generate-notes $FLAGS
+          if [ "$PRERELEASE" = "true" ]; then FLAGS="--prerelease"; fi
+          gh release create "v$VERSION" "build/libs/serverguard-$VERSION.jar" \
+            --title "ServerGuard $VERSION" --generate-notes $FLAGS
+
+      # The released version goes back into gradle.properties, so the next run continues from it.
+      - name: Save version in gradle.properties
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          sed -i "s/^mod_version=.*/mod_version=$VERSION/" gradle.properties
+          if git diff --quiet gradle.properties; then
+            echo "gradle.properties already has $VERSION"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gradle.properties
+          git commit -m "Version $VERSION"
+          # the build may have touched other files (line endings, generated files): they must not block the rebase
+          git status --short
+          git pull --rebase --autostash origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
