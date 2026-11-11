@@ -1,0 +1,16 @@
+{
+	"type": "minecraft:multi_action",
+	"title": "ServerGuard",
+	"external_title": "ServerGuard",
+	"can_close_with_escape": true,
+	"pause": false,
+	"after_action": "wait_for_response",
+	"columns": 1,
+	"actions": [
+		{
+			"label": "Players / Spieler",
+			"width": 200,
+			"action": { "type": "minecraft:custom", "id": "serverguard:players" }
+		}
+	]
+}

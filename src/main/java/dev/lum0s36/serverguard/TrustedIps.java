@@ -1,4 +1,4 @@
-package dev.lum0s.serverguard;
+package dev.lum0s36.serverguard;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -33,7 +33,7 @@ public final class TrustedIps {
 				}
 			}
 		} catch (IOException | RuntimeException e) {
-			ServerGuard.LOGGER.warn("Trusted IP load failed", e);
+			DebugLog.error("Trusted IP load failed", e);
 		}
 		prune();
 	}
@@ -66,7 +66,7 @@ public final class TrustedIps {
 		try {
 			Files.writeString(file(), GSON.toJson(new HashMap<>(MAP)));
 		} catch (IOException e) {
-			ServerGuard.LOGGER.warn("Trusted IP save failed", e);
+			DebugLog.error("Trusted IP save failed", e);
 		}
 	}
 }

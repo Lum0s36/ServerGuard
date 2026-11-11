@@ -1,10 +1,23 @@
 {
 	"required": true,
-	"package": "dev.lum0s.serverguard.mixin",
+	"package": "dev.lum0s36.serverguard.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [
+		"BanIpRankMixin",
+		"BanListMixin",
+		"BanRankMixin",
+		"BlockItemMixin",
+		"CommandSourceMixin",
+		"CommandsMixin",
+		"CustomClickMixin",
+		"DeOpMixin",
+		"GamePacketMixin",
 		"HandshakeMixin",
-		"PlayerListMixin"
+		"KickRankMixin",
+		"PardonIpMixin",
+		"PlayerListMixin",
+		"UnbanMixin",
+		"ServerPermissionMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

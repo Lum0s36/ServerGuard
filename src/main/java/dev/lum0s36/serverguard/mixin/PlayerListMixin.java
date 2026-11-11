@@ -1,6 +1,6 @@
-package dev.lum0s.serverguard.mixin;
+package dev.lum0s36.serverguard.mixin;
 
-import dev.lum0s.serverguard.Guard;
+import dev.lum0s36.serverguard.Guard;
 import java.net.SocketAddress;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;

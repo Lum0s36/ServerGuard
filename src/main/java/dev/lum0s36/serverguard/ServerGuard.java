@@ -1,0 +1,122 @@
+package dev.lum0s36.serverguard;
+
+import java.nio.file.Files;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.permission.v1.PermissionContext;
+import net.fabricmc.fabric.api.permission.v1.PermissionEvents;
+import net.fabricmc.fabric.api.permission.v1.PermissionNode;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/** Mod entrypoint. */
+public class ServerGuard implements ModInitializer {
+	public static final String MOD_ID = "serverguard";
+	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+
+	private static volatile MinecraftServer server;
+
+	/** Running server, null before start. */
+	public static MinecraftServer server() {
+		return server;
+	}
+
+	/** Operator level 2 and up; admins always pass. */
+	private static boolean gamemaster(net.minecraft.commands.CommandSourceStack src) {
+		return src.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER);
+	}
+
+	@Override
+	public void onInitialize() {
+		ServerLifecycleEvents.SERVER_STARTED.register(s -> server = s);
+		ServerLifecycleEvents.SERVER_STOPPING.register(s -> {
+			DebugLog.guard("flush", Activity::flushAll);
+			if (Guard.testMode()) {
+				Guard.setTestMode(s, false);
+			}
+			server = null;
+		});
+		PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, be) -> {
+			if (player instanceof ServerPlayer p) {
+				DebugLog.guard("block break", () -> Activity.broken(p, state.getBlock()));
+			}
+		});
+		ServerPlayConnectionEvents.JOIN.register((handler, sender, s) -> DebugLog.guard("join", () -> {
+			Roster.seen(handler.getPlayer());
+			Menu.syncTags(s, true);
+		}));
+		ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((s, resources, success) -> DebugLog.guard("reload", () -> Menu.syncTags(s, true)));
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, s) -> DebugLog.guard("disconnect", () -> {
+			Activity.leave(handler.getPlayer());
+			Roster.seen(handler.getPlayer());
+		}));
+		// mods that use the Fabric permission API: an admin has every permission
+		PermissionEvents.ON_REQUEST.register(new PermissionEvents.OnRequest() {
+			@Override
+			public <T> T handlePermissionRequest(PermissionContext ctx, PermissionNode<T> node) {
+				if (Admins.isAdminUuid(ctx.uuid())) {
+					try {
+						return node.cast(Boolean.TRUE);
+					} catch (IllegalArgumentException e) {
+						return null;
+					}
+				}
+				return null;
+			}
+		});
+		GuardConfig.load();
+		Admins.load();
+		Roster.load();
+		TrustedIps.load();
+		ServerTickEvents.END_SERVER_TICK.register(server -> {
+			DebugLog.guard("activity tick", () -> Activity.tick(server.getTickCount(), System.currentTimeMillis()));
+			if (server.getTickCount() % 1200 == 0) {
+				Guard.cleanup();
+			}
+			if (server.getTickCount() % 20 == 0) {
+				// test script trigger: file present = test mode on
+				DebugLog.guard("menu tags", () -> Menu.syncTags(server, false));
+				boolean flag = Files.exists(Guard.testFlag());
+				if (flag != Guard.testMode()) {
+					Guard.setTestMode(server, flag);
+				}
+			}
+		});
+		CommandRegistrationCallback.EVENT.register((d, ctx, sel) -> d.register(Commands.literal("serverguard")
+			.requires(src -> src.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER)
+				|| src.getPlayer() != null && Access.canMenu(src.getPlayer()))
+			.then(Commands.literal("menu").requires(src -> src.getPlayer() != null && Access.canMenu(src.getPlayer())).executes(c -> {
+				Menu.open(c.getSource().getPlayerOrException());
+				return 1;
+			}))
+			.then(Commands.literal("status").requires(ServerGuard::gamemaster).executes(c -> {
+				c.getSource().sendSuccess(() -> Component.literal(Guard.status()), false);
+				return 1;
+			}))
+			.then(Commands.literal("testmode").requires(ServerGuard::gamemaster)
+				.then(Commands.literal("on").executes(c -> {
+					Guard.setTestMode(c.getSource().getServer(), true);
+					return 1;
+				}))
+				.then(Commands.literal("off").executes(c -> {
+					Guard.setTestMode(c.getSource().getServer(), false);
+					return 1;
+				})))
+			.then(Commands.literal("reset").requires(ServerGuard::gamemaster).executes(c -> {
+				Guard.reset();
+				c.getSource().sendSuccess(() -> Component.literal("Temp blocks and lockdown cleared"), true);
+				return 1;
+			}))));
+		DebugLog.debug("Started, config: " + new com.google.gson.Gson().toJson(GuardConfig.get()));
+		LOGGER.info("ServerGuard active");
+	}
+}

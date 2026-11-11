@@ -1,4 +1,4 @@
-package dev.lum0s.serverguard;
+package dev.lum0s36.serverguard;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -26,6 +26,12 @@ public final class GuardConfig {
 	public boolean exemptLocal = true;
 	/** Extra IPs that are never throttled or auto-banned. */
 	public List<String> exemptIps = new ArrayList<>();
+
+	/** Console-only audit log of all player commands and anomalies. Never sent to players. */
+	public boolean auditLog = true;
+
+	/** Verbose debug lines in serverguard.log (server root, file only). Errors are always written there. */
+	public boolean debugLog = false;
 
 	/** Flood protection on/off. */
 	public boolean floodProtection = true;
@@ -62,7 +68,7 @@ public final class GuardConfig {
 			instance.sanitize();
 			Files.writeString(file, GSON.toJson(instance));
 		} catch (IOException | RuntimeException e) {
-			ServerGuard.LOGGER.warn("Config load failed, using defaults", e);
+			DebugLog.error("Config load failed, using defaults", e);
 			instance = new GuardConfig();
 		}
 	}

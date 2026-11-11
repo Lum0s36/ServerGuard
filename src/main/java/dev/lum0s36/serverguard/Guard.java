@@ -1,4 +1,4 @@
-package dev.lum0s.serverguard;
+package dev.lum0s36.serverguard;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -82,7 +82,7 @@ public final class Guard {
 				return true;
 			}
 		} catch (RuntimeException e) {
-			// concurrent list access, vanilla decides later
+			DebugLog.debug("Ban list read raced with a change: " + e);
 		}
 		GuardConfig c = GuardConfig.get();
 		if (!c.floodProtection || TrustedIps.contains(ip)) {
@@ -174,7 +174,7 @@ public final class Guard {
 		ban(server, ip, "ServerGuard: " + why);
 	}
 
-	/** Log (any thread) and tell online ops in-game. */
+	/** Log (any thread) and tell online admins in-game (these lines carry IP addresses). */
 	public static void alert(MinecraftServer server, String msg) {
 		ServerGuard.LOGGER.warn(msg);
 		MinecraftServer s = server != null ? server : ServerGuard.server();
@@ -184,7 +184,7 @@ public final class Guard {
 		s.execute(() -> {
 			Component text = Component.literal("[ServerGuard] " + msg).withStyle(ChatFormatting.GOLD);
 			for (var p : s.getPlayerList().getPlayers()) {
-				if (s.getPlayerList().isOp(new NameAndId(p.getGameProfile()))) {
+				if (Access.seesLog(p)) {
 					p.sendSystemMessage(text);
 				}
 			}
@@ -213,7 +213,7 @@ public final class Guard {
 			try {
 				list.save();
 			} catch (Exception e) {
-				ServerGuard.LOGGER.warn("Ban list save failed", e);
+				DebugLog.error("Ban list save failed", e);
 			}
 			BANNED.incrementAndGet();
 			ServerGuard.LOGGER.warn("Banned IP {}: {}", ip, reason);
@@ -241,7 +241,7 @@ public final class Guard {
 		try {
 			Files.deleteIfExists(testFlag());
 		} catch (IOException e) {
-			ServerGuard.LOGGER.warn("Test flag delete failed", e);
+			DebugLog.error("Test flag delete failed", e);
 		}
 		IpBanList list = server.getPlayerList().getIpBans();
 		for (String ip : TEST_BANS) {
@@ -250,7 +250,7 @@ public final class Guard {
 		try {
 			list.save();
 		} catch (Exception e) {
-			ServerGuard.LOGGER.warn("Ban list save failed", e);
+			DebugLog.error("Ban list save failed", e);
 		}
 		alert(server, "Test mode OFF: " + TEST_BANS.size() + " test ban(s) pardoned, blocks cleared");
 		TEST_BANS.clear();

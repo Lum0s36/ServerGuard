@@ -1,0 +1,26 @@
+{
+	"type": "minecraft:multi_action",
+	"title": "ServerGuard",
+	"external_title": "ServerGuard",
+	"can_close_with_escape": true,
+	"pause": false,
+	"after_action": "wait_for_response",
+	"columns": 1,
+	"actions": [
+		{
+			"label": "IP-Bans",
+			"width": 200,
+			"action": { "type": "minecraft:custom", "id": "serverguard:ip_bans" }
+		},
+		{
+			"label": "Name-Bans",
+			"width": 200,
+			"action": { "type": "minecraft:custom", "id": "serverguard:name_bans" }
+		},
+		{
+			"label": "Players / Spieler",
+			"width": 200,
+			"action": { "type": "minecraft:custom", "id": "serverguard:players" }
+		}
+	]
+}

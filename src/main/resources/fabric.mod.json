@@ -3,9 +3,9 @@
 	"id": "serverguard",
 	"version": "${version}",
 	"name": "ServerGuard",
-	"description": "Server-only: IP ban on non-whitelisted login attempts and connection flood protection.",
+	"description": "Server-only: IP ban on non-whitelisted logins, flood protection, audit log, cheat hints and an in-game admin menu made of vanilla dialogs. No client mod needed.",
 	"authors": [
-		"lum0s"
+		"Lum0s36"
 	],
 	"license": "MIT",
 	"environment": "server",
@@ -14,7 +14,7 @@
 	],
 	"entrypoints": {
 		"main": [
-			"dev.lum0s.serverguard.ServerGuard"
+			"dev.lum0s36.serverguard.ServerGuard"
 		]
 	},
 	"depends": {

@@ -15,6 +15,27 @@ loom {
 	}
 }
 
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = 'serverguard-test'
+		enableGameTests = false
+		enableClientGameTests = true
+		eula = true
+	}
+}
+
+// ./gradlew runClientGameTest -PgametestOnly=MenuTest runs just that one client gametest
+tasks.matching { it.name == 'processGametestResources' }.configureEach {
+	if (project.hasProperty('gametestOnly')) {
+		def only = project.property('gametestOnly')
+		inputs.property('gametestOnly', only)
+		filesMatching('fabric.mod.json') {
+			filter { String line -> line.contains('"fabric-client-gametest"') ? "		\"fabric-client-gametest\": [\"dev.lum0s36.serverguard.test.${only}\"]" : line }
+		}
+	}
+}
+
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
@@ -23,7 +44,14 @@ dependencies {
 
 processResources {
 	inputs.property 'version', project.version
-	filesMatching('fabric.mod.json') { expand 'version': project.version }
+	// the client gametest starts the dedicated server inside the client JVM: only then the mod must load there
+	inputs.property 'gametestRun', project.hasProperty('gametestOnly')
+	filesMatching('fabric.mod.json') {
+		expand 'version': project.version
+		if (project.hasProperty('gametestOnly')) {
+			filter { String line -> line.replace('"environment": "server"', '"environment": "*"') }
+		}
+	}
 }
 
 tasks.withType(JavaCompile).configureEach { options.release = 25 }
