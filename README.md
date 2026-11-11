@@ -85,6 +85,15 @@ Admins are made from the server console (`/serverguard admin add <uuid or name>`
 
 Use UUIDs. Names in the file also work, but only while the server runs in online mode. The file is read at start and by `/serverguard admin reload`; the console commands change it directly.
 
+Console Commands (server-console access required):
+
+| Command | Rule |
+|---------|------|
+| `/serverguard admin add <UUID or Name>` | Promotes the specified player as ADMIN. Treat with care |
+| `/serverguard admin remove <UUID or Name>` | Removes ADMIN priviledges |
+| `/serverguard admin list` | ADMIN List. Console and ADMINs only |
+| `/serverguard admin reload` | Refreshes in case the file has been edited manually |
+
 Rules of the menu: nobody can act on themselves, and the downwards rule above applies (the menu shows an admin to operators as an operator of level 4, so an operator of level 4 sees a Kick button there but no Ban button, like on any equal operator). Ban IP needs the player online and refuses an IP that is also yours. Command blocks are not attributable to a player, so they are not covered by the deop rule beyond their own permission level.
 
 Because the menu is a vanilla dialog, vanilla decides where the entry sits in the pause menu (below the other buttons, never over them). It cannot be placed in a corner.
