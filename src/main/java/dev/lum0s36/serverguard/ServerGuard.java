@@ -9,6 +9,13 @@ import net.fabricmc.fabric.api.permission.v1.PermissionEvents;
 import net.fabricmc.fabric.api.permission.v1.PermissionNode;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
+import java.util.Optional;
+import java.util.UUID;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.server.players.NameAndId;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.commands.Commands;
@@ -33,6 +40,38 @@ public class ServerGuard implements ModInitializer {
 	/** Operator level 2 and up; admins always pass. */
 	private static boolean gamemaster(net.minecraft.commands.CommandSourceStack src) {
 		return src.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER);
+	}
+
+	/**
+	 * `/serverguard admin add|remove <uuid or name>`: console, rcon and admins only (the command is not even
+	 * suggested to anybody else). No feedback goes to operators; the change is announced to the console and admins.
+	 */
+	private static int setAdmin(CommandContext<CommandSourceStack> c, boolean add) throws CommandSyntaxException {
+		CommandSourceStack src = c.getSource();
+		MinecraftServer server = src.getServer();
+		String arg = StringArgumentType.getString(c, "player");
+		UUID id;
+		String name;
+		try {
+			id = UUID.fromString(arg);
+			name = server.services().nameToIdCache().get(id).map(NameAndId::name).orElse(arg);
+		} catch (IllegalArgumentException e) {
+			var online = server.getPlayerList().getPlayerByName(arg);
+			Optional<NameAndId> known = online != null ? Optional.of(online.nameAndId()) : server.services().nameToIdCache().get(arg);
+			if (known.isEmpty()) {
+				throw new SimpleCommandExceptionType(Component.literal("Unknown player '" + arg + "': give a UUID, or the name of a player who has been on the server")).create();
+			}
+			id = known.get().id();
+			name = known.get().name();
+		}
+		boolean changed = add ? Admins.add(id) : Admins.remove(id, name);
+		String text = (add ? "Admin added: " : "Admin removed: ") + name + " (" + id + ")";
+		if (!changed) {
+			throw new SimpleCommandExceptionType(Component.literal(add ? name + " is already an admin" : name + " is not an admin (list the entries with /serverguard admin list)")).create();
+		}
+		Audit.publish(true, "ADMIN " + text + " by " + src.getTextName());
+		src.sendSuccess(() -> Component.literal(text), false);
+		return 1;
 	}
 
 	@Override
@@ -98,6 +137,19 @@ public class ServerGuard implements ModInitializer {
 				Menu.open(c.getSource().getPlayerOrException());
 				return 1;
 			}))
+			.then(Commands.literal("admin").requires(Access::unrestricted)
+				.then(Commands.literal("list").executes(c -> {
+					java.util.List<String> all = Admins.entries();
+					c.getSource().sendSuccess(() -> Component.literal("ServerGuard admins (" + all.size() + "): " + String.join(", ", all)), false);
+					return all.size();
+				}))
+				.then(Commands.literal("reload").executes(c -> {
+					Admins.load();
+					c.getSource().sendSuccess(() -> Component.literal("Admin list reloaded: " + Admins.size() + " entries"), false);
+					return Admins.size();
+				}))
+				.then(Commands.literal("add").then(Commands.argument("player", StringArgumentType.word()).executes(c -> setAdmin(c, true))))
+				.then(Commands.literal("remove").then(Commands.argument("player", StringArgumentType.word()).executes(c -> setAdmin(c, false)))))
 			.then(Commands.literal("status").requires(ServerGuard::gamemaster).executes(c -> {
 				c.getSource().sendSuccess(() -> Component.literal(Guard.status()), false);
 				return 1;

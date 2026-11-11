@@ -52,7 +52,12 @@ The server needs `white-list=true`, otherwise nobody counts as unlisted.
 | `/serverguard testmode on\|off` | gamemaster, admins | Guard loopback/LAN too (runtime only, max 15 min). Off pardons IPs banned during the test. Used by the test script |
 | `/serverguard reset` | gamemaster, admins | Clears all temp blocks and the lockdown (bans stay) |
 
-There is no command to make someone admin or to list admins: the admin list is a file (see Admins).
+| `/serverguard admin add <uuid or name>` | console, rcon, admins | Makes a player an admin (writes `config/serverguard-admins.json`). A name works for players who have been on the server |
+| `/serverguard admin remove <uuid or name>` | console, rcon, admins | Takes the admin role away |
+| `/serverguard admin list` | console, rcon, admins | Lists the entries of the admin file |
+| `/serverguard admin reload` | console, rcon, admins | Reads the admin file again after you edited it |
+
+The `admin` commands exist only for the console, rcon and admins: operators of every level cannot run them and do not even get them suggested. The change is announced to the console and to admins, never to operators.
 
 ### Vanilla commands with changed rules
 
@@ -72,13 +77,13 @@ To undo a name ban use `/pardon <name>` (operator level 3+) or the menu; the pla
 
 ## Admins
 
-The admin list is the file `config/serverguard-admins.json`, edited by whoever has file access to the server (no command, so nobody can promote themselves):
+Admins are made from the server console (`/serverguard admin add <uuid or name>`, see Commands) or by editing the file `config/serverguard-admins.json`. No in-game operator can promote anyone, because the commands are closed to operators:
 
 ```json
 { "admins": ["00000000-0000-0000-0000-000000000000"] }
 ```
 
-Use UUIDs. Names also work, but only while the server runs in online mode. The file is read at start.
+Use UUIDs. Names in the file also work, but only while the server runs in online mode. The file is read at start and by `/serverguard admin reload`; the console commands change it directly.
 
 Rules of the menu: nobody can act on themselves, and the downwards rule above applies (the menu shows an admin to operators as an operator of level 4, so an operator of level 4 sees a Kick button there but no Ban button, like on any equal operator). Ban IP needs the player online and refuses an IP that is also yours. Command blocks are not attributable to a player, so they are not covered by the deop rule beyond their own permission level.
 

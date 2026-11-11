@@ -241,6 +241,17 @@ public final class AdminTest implements FabricClientGameTest {
 				ctx.waitTicks(20);
 				check(server.computeOnServer(s -> s.getPlayerList().getIpBans().isBanned("10.9.8.7")), "a forged IP unban click must do nothing");
 
+				// /serverguard admin: console and admins only
+				cmd(ctx, "serverguard admin add " + eve.id());
+				check(!dev.lum0s36.serverguard.Admins.isAdminUuid(eve.id()), "an operator of level 4 must not be able to make an admin");
+				server.runCommand("serverguard admin add " + eve.id());
+				ctx.waitTicks(5);
+				check(dev.lum0s36.serverguard.Admins.isAdminUuid(eve.id()), "the console must be able to add an admin");
+				server.runCommand("serverguard admin remove " + eve.id());
+				ctx.waitTicks(5);
+				check(!dev.lum0s36.serverguard.Admins.isAdminUuid(eve.id()), "the console must be able to remove an admin");
+				check(dev.lum0s36.serverguard.Admins.isAdminUuid(alice.id()), "removing Eve must leave the other admins alone");
+
 				// the same downwards rule for ban (commands)
 				cmd(ctx, "ban Dave");
 				check(!server.computeOnServer(s -> s.getPlayerList().getBans().isBanned(dave)), "an operator of level 4 must not ban another one");
