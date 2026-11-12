@@ -7,6 +7,7 @@
 		"BanListMixin",
 		"BanRankMixin",
 		"BlockItemMixin",
+		"CheatPayloadMixin",
 		"CommandSourceMixin",
 		"CommandsMixin",
 		"CustomClickMixin",

@@ -14,7 +14,7 @@ Fabric mod for **Minecraft 26.3**. **Server only, no client mod**: install it on
 - **Admins are hidden from operators 1-4:** shown as an ordinary level 4 operator, no command broadcast, `/deop` answers like for a non-operator.
 - **Deop, kick and ban only downwards.** Exception: an operator 4 may kick (not ban) an admin. Admins and the console are unrestricted.
 - **Audit log (console and admin chat only):** every player command with name, UUID, IP, level and position (`[REJECTED]` if refused), `ALERT` for command block edits and illegal characters. Switch off with `auditLog`.
-- **Cheat hints (log only, nobody is punished):** `BUILD` summary of creative building, creative-menu items (`ITEMS` summary, enchanted ones with levels), and `SUSPECT` lines (AutoTool, AutoDoors/printer, NoSwingBreak, MultiBreak/MultiPlace, InvalidPlaceCursor, AirPlace, FarPlace, MultiActions). Hints, not proof.
+- **Cheat hints (log only, nobody is punished):** `BUILD` summary of creative building, creative-menu items and items given by JEI cheat packets (`ITEMS`, enchanted ones with levels), and `SUSPECT` lines (AutoTool, AutoDoors/printer, NoSwingBreak, MultiBreak/MultiPlace, InvalidPlaceCursor, AirPlace, FarPlace, MultiActions). Hints, not proof.
 - **Dupe check:** tools, armor and enchanted single items get an id in their custom data; the same id twice at once (inventories, ender chests, cursor, dropped items) is logged as `DUPE` with the holders. Chests in the world are not scanned. Off with `dupeCheck`.
 - **Own log:** errors always, debug lines with `debugLog`, in `serverguard.log` (file only, rotates at 5 MB).
 - **Alerts:** bans, flood blocks and lockdowns go to the server log and to online operators (addresses only to admins).

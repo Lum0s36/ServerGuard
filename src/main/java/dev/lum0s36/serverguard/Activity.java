@@ -286,6 +286,32 @@ public final class Activity {
 		report(p, of(p), stack, false, System.currentTimeMillis());
 	}
 
+	/** JEI cheat packets (give item, set hotbar slot). */
+	public static boolean isJeiCheat(net.minecraft.resources.Identifier id) {
+		return "jei".equals(id.getNamespace()) && (id.getPath().equals("give_item_stack") || id.getPath().equals("set_hotbar_item_stack"));
+	}
+
+	/** An item JEI hands out through its own packet. Logged at once, like any other cheated item. */
+	public static void jeiCheat(ServerPlayer p, net.minecraft.network.protocol.common.custom.CustomPacketPayload payload) {
+		if (!on()) {
+			return;
+		}
+		ItemStack stack = ItemStack.EMPTY;
+		for (var f : payload.getClass().getDeclaredFields()) {
+			if (f.getType() == ItemStack.class) {
+				try {
+					f.setAccessible(true);
+					stack = (ItemStack) f.get(payload);
+				} catch (ReflectiveOperationException e) {
+					DebugLog.error("JEI payload", e);
+				}
+			}
+		}
+		String ench = describe(stack.getEnchantments());
+		Audit.publish(true, "ITEMS " + Audit.who(p) + " via JEI cheat packet " + payload.type().id().getPath() + ": " + stack.getCount() + "x "
+			+ BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath() + (ench.isEmpty() ? "" : " [" + ench + "]"));
+	}
+
 	private static int owned(ServerPlayer p, ItemStack stack) {
 		int n = 0;
 		var inv = p.getInventory();
