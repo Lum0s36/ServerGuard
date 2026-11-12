@@ -57,7 +57,7 @@ public abstract class GamePacketMixin {
 	private void serverguard$creativeSlot(ServerboundSetCreativeModeSlotPacket packet, CallbackInfo ci) {
 		DebugLog.guard("handleSetCreativeModeSlot", () -> {
 			if (serverguard$serverThread() && player.hasInfiniteMaterials()) {
-				Activity.creativeItem(player, packet.itemStack(), packet.slotNum() < 0);
+				Activity.creativeItem(player, packet.slotNum(), packet.itemStack());
 			}
 		});
 	}

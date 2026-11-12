@@ -7,22 +7,16 @@ Fabric mod for **Minecraft 26.3**. **Server only, no client mod**: install it on
 
 ## Features
 
-- **Ban on unlisted logins:** a login attempt with a name that is not on the whitelist puts the IP on the vanilla IP ban list (`banned-ips.json`). Names that look like bots are marked "likely bot" in the reason.
-- **Trusted IPs:** an IP that logged in as a whitelisted player is remembered for `trustDays` and is never banned or throttled. Loopback, LAN and `exemptIps` are exempt too.
-- **Flood protection at the handshake:**
-  - banned IPs are dropped before Mojang authentication
-  - per-IP rate limit for logins and server list pings
-  - temp block that doubles per strike, IP ban after `strikesBeforeBan` strikes
-  - global lockdown above `lockdownPerSecond` new connections per second: only trusted IPs get in
-- **Admin menu in the pause menu (no client mod):** every operator and every admin gets a `ServerGuard` entry in the ESC menu, built from vanilla dialogs that the server sends. What it offers depends on the level: operators 1-2 get the player list (online first, then offline by last seen, with operator level); operator 3 also sees the name ban list; operator 4 and admins also get Kick, Ban and the unban buttons for name bans (click a ban entry). Everything about IPs (IP ban list, Ban IP, IP unban) is for admins only. Ban and Ban IP ask for a duration (a cycle button: 1 hour, 1 day, 3 days, 1 week, 1 month, 3 months, Permanent = 5 years, default Permanent). Bans and unbans ask for confirmation, every click is checked again on the server, and every action is logged. Name-banned players are not in the player list, only in the name ban list. When a ban is lifted (menu, `/pardon` or any other way) the player returns to the player list, online or offline, marked `recently unbanned` for three days. Players who are not operators do not get the entry. The menu is in German or English, following the client language.
-- **IPs are admin business:** banning and unbanning IPs is for admins and the console only. Operators 1-4 get no IP ban list, no Ban IP button, `/ban-ip` and `/pardon-ip` are refused, `/banlist` leaves the IP bans out, and the in-game alerts that carry addresses (flood, unlisted login) go to admins only. ServerGuard remembers the addresses players joined from (in `config/serverguard-players.json`). An admin sees the banned-IP list with the presumed players behind each address (everyone who joined from it) and can unban from there, and gets Ban IP for offline players too, using their last known address.
-- **ServerGuard admin (operator level 5, but not an operator):** listed in `config/serverguard-admins.json`. An admin has every permission, like the server console: all vanilla commands, command blocks and every mod that checks the player's permission level (WorldEdit and the like). An admin also uses the whole menu, acts on everyone and receives the audit log in the chat (lines starting with `[SG]`).
-- **Admins are hidden from operators 1-4:** in the menu's player list an admin appears as an ordinary operator of level 4, an admin's commands are not announced to operators (`[Name: ...]`), and `/deop` on an admin answers like for any non-operator. The audit log in chat is only for admins; operators never get it.
-- **Deop, kick and ban only downwards:** an operator can deop, kick or ban only players of a lower level (non-operators count as level 0). This holds for `/deop`, `/kick`, `/ban`, `/ban-ip` and the menu. Exception: an operator of level 4 can kick an admin, but not ban one. Admins and the console are unrestricted. The refusal reads the same for an admin as for an equal operator.
-- **Audit log (console and admin chat):** every command a player sends is written to the server console and `logs/latest.log` with name, UUID, IP, op level, dimension and position. Unknown, invalid or not permitted commands are marked `[REJECTED]`. Command block and command minecart edits (also denied ones) and illegal characters in chat or commands are logged as `ALERT`. The log is sent to nobody except the console and the chat of ServerGuard admins, not even to operators level 4, and ignores `sendCommandFeedback`, `logAdminCommands` and `commandBlockOutput`. Turn it off with `auditLog`.
-- **Cheat hints (log only, nobody is kicked or banned):** creative building is summed up once the player was idle for 30 s (`BUILD <player> in CREATIVE mode (cheated): placed 378 blocks (stone x300, ...)`), enchanted items taken or dropped from the creative menu are logged with their levels (`above vanilla max` is flagged), and commands that mention enchantments get `[ENCHANTED ITEM]`. Heuristics log `SUSPECT` lines: a better tool switched in right before breaking (AutoTool-like), blocks or doors used while not looking at them (AutoDoors, printer, scaffold, schematic-like) and more than 10 blocks placed per second (client WorldEdit, schematic-like). Modelled on GrimAC checks: block break without arm swing (NoSwingBreak), several blocks broken or 3+ placed in one tick (MultiBreak, MultiPlace), hit point outside the clicked block (InvalidPlaceCursor), block use against air (AirPlace), use from more than 6.5 blocks (FarPlace), block actions while using an item (MultiActions). These are hints, not proof; players doing legit schematic building can show up too.
-- **Error and debug log (file only):** errors of the mod itself (failed config, trusted-IP or ban list saves, any bug in a hook) always go to `serverguard.log` in the server root, never to the console or a player. With `debugLog` true it also gets debug lines. The file rotates at 5 MB (`serverguard.log.1`). A bug in an audit hook can no longer disturb a player: it is caught and written there.
-- **Visible actions:** every ban, flood block and lockdown is written to the server log and sent in-game to online operators, for example `Login attempt of Xyz123 from 1.2.3.4 (likely bot) -> banned: not whitelisted`.
+- **Unlisted logins:** a login with a non-whitelisted name puts the IP on the vanilla IP ban list. IPs that logged in as a whitelisted player are trusted for `trustDays` and never banned or throttled (LAN and `exemptIps` too).
+- **Flood protection:** per-IP rate limit for logins and pings, temp blocks that double per strike, IP ban after `strikesBeforeBan`, global lockdown (trusted IPs only) above `lockdownPerSecond`.
+- **Pause-menu entry (no client mod):** vanilla dialogs sent by the server, for operators and admins, in German or English by client language. Operators 1-2: player list. Operator 3: plus name ban list. Operator 4 and admins: plus Kick, Ban (with duration) and unban. IP bans and Ban IP are admin-only. Every click is checked again on the server and logged.
+- **Admin (operator level 5):** listed in `config/serverguard-admins.json`. Has every permission like the console, uses the whole menu and receives the audit log in chat (`[SG]`).
+- **Admins are hidden from operators 1-4:** shown as an ordinary level 4 operator, no command broadcast, `/deop` answers like for a non-operator.
+- **Deop, kick and ban only downwards.** Exception: an operator 4 may kick (not ban) an admin. Admins and the console are unrestricted.
+- **Audit log (console and admin chat only):** every player command with name, UUID, IP, level and position (`[REJECTED]` if refused), `ALERT` for command block edits and illegal characters. Switch off with `auditLog`.
+- **Cheat hints (log only, nobody is punished):** `BUILD` summary of creative building, creative-menu items (`ITEMS` summary, enchanted ones with levels), and `SUSPECT` lines (AutoTool, AutoDoors/printer, NoSwingBreak, MultiBreak/MultiPlace, InvalidPlaceCursor, AirPlace, FarPlace, MultiActions). Hints, not proof.
+- **Own log:** errors always, debug lines with `debugLog`, in `serverguard.log` (file only, rotates at 5 MB).
+- **Alerts:** bans, flood blocks and lockdowns go to the server log and to online operators (addresses only to admins).
 
 ## Requirements
 
@@ -51,13 +45,12 @@ The server needs `white-list=true`, otherwise nobody counts as unlisted.
 | `/serverguard status` | gamemaster (operator 2+), admins | Tracked and trusted IPs, dropped connections, flood blocks, bans, lockdown state |
 | `/serverguard testmode on\|off` | gamemaster, admins | Guard loopback/LAN too (runtime only, max 15 min). Off pardons IPs banned during the test. Used by the test script |
 | `/serverguard reset` | gamemaster, admins | Clears all temp blocks and the lockdown (bans stay) |
-
 | `/serverguard admin add <uuid or name>` | console, rcon, admins | Makes a player an admin (writes `config/serverguard-admins.json`). A name works for players who have been on the server |
 | `/serverguard admin remove <uuid or name>` | console, rcon, admins | Takes the admin role away |
 | `/serverguard admin list` | console, rcon, admins | Lists the entries of the admin file |
 | `/serverguard admin reload` | console, rcon, admins | Reads the admin file again after you edited it |
 
-The `admin` commands exist only for the console, rcon and admins: operators of every level cannot run them and do not even get them suggested. The change is announced to the console and to admins, never to operators.
+The `admin` commands are hidden from operators and announced only to the console and admins.
 
 ### Vanilla commands with changed rules
 
@@ -73,31 +66,19 @@ ServerGuard does not add these commands, it changes who may use them and on whom
 | `/banlist` | Operators see the player bans without the IP bans. Admins and the console see everything |
 | every other command | Admins may use all of them, vanilla and mods (WorldEdit and the like), like the console |
 
-To undo a name ban use `/pardon <name>` (operator level 3+) or the menu; the player is then marked "recently unbanned" for three days. Refusals of the rules above read the same whether the target is an admin or an equal operator.
+Unban with `/pardon <name>` (operator 3+) or the menu; the player is marked "recently unbanned" for three days.
 
 ## Admins
 
-Admins are made from the server console (`/serverguard admin add <uuid or name>`, see Commands) or by editing the file `config/serverguard-admins.json`. No in-game operator can promote anyone, because the commands are closed to operators:
+Made with `/serverguard admin add` from the console or by editing `config/serverguard-admins.json`; no operator can promote anyone:
 
 ```json
 { "admins": ["00000000-0000-0000-0000-000000000000"] }
 ```
 
-Use UUIDs. Names in the file also work, but only while the server runs in online mode. The file is read at start and by `/serverguard admin reload`; the console commands change it directly.
+Use UUIDs (names only work in online mode). The file is read at start and by `/serverguard admin reload`.
 
-Console Commands (server-console access required):
-
-| Command | Rule |
-|---------|------|
-| `/serverguard admin add <UUID or Name>` | Promotes the specified player as ADMIN. Treat with care |
-| `/serverguard admin remove <UUID or Name>` | Removes ADMIN priviledges |
-| `/serverguard admin list` | ADMIN List. Console and ADMINs only |
-| `/serverguard admin reload` | Refreshes in case the file has been edited manually |
-
-Rules of the menu: nobody can act on themselves, and the downwards rule above applies (the menu shows an admin to operators as an operator of level 4, so an operator of level 4 sees a Kick button there but no Ban button, like on any equal operator). Ban IP needs the player online and refuses an IP that is also yours. Command blocks are not attributable to a player, so they are not covered by the deop rule beyond their own permission level.
-
-Because the menu is a vanilla dialog, vanilla decides where the entry sits in the pause menu (below the other buttons, never over them). It cannot be placed in a corner.
-
+Menu: nobody can act on themselves; Ban IP refuses an IP that is also yours. Vanilla decides where the pause-menu entry sits.
 
 ## Configuration
 
@@ -111,7 +92,7 @@ The file `config/serverguard.json` is created on first start. Changes apply afte
 | `trustDays` | 90 | Days until a trusted IP is forgotten |
 | `exemptLocal` | true | Loopback and LAN addresses are never throttled or banned. Set to false to always guard local addresses |
 | `exemptIps` | [] | Extra IPs that are never throttled or banned |
-| `auditLog` | true | Console-only audit log of player commands and anomalies |
+| `auditLog` | true | Audit log of player commands and anomalies (console and admin chat) |
 | `debugLog` | false | Debug lines in `serverguard.log` (errors are always written) |
 | `floodProtection` | true | Flood protection on or off |
 | `windowSeconds` | 10 | Rate window per IP |
@@ -133,9 +114,7 @@ Trusted IPs are stored in `config/serverguard-trusted.json`.
 
 ## Testing
 
-`./gradlew runClientGameTest -PgametestOnly=MenuTest` (or `AccessTest`) starts a dedicated server inside a test client, clicks through the real menu and checks the rights. `-PgametestOnly` is required for these runs because it lets the mod load in the test JVM.
-
-`tests/` has a black-box test script (Node.js and [minecraft-protocol](https://github.com/PrismarineJS/node-minecraft-protocol)) that checks the ping limit, the login limit and the unlisted-name ban against a live server. It asks for everything and switches test mode on and off by itself. See [tests/README.md](tests/README.md).
+`./gradlew runClientGameTest -PgametestOnly=MenuTest` (or `AccessTest`) clicks through the real menu in a test client. `tests/` has a Node.js script that checks the rate limits and the unlisted-name ban against a live server, see [tests/README.md](tests/README.md).
 
 ## Building
 

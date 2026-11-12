@@ -27,6 +27,8 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class Activity {
 	private static final long IDLE_MS = 30_000L;
+	private static final long HELD_MS = 120_000L;
+	private static final long UNSURE_MS = 500L;
 	private static final long SUSPECT_MAX_MS = 300_000L;
 	private static final double BLIND_ANGLE = 35.0;
 	private static final int FAST_PLACE_PER_SECOND = 10;
@@ -76,10 +78,18 @@ public final class Activity {
 		ItemStack switchedFrom = ItemStack.EMPTY;
 		String lastEnchantSig = "";
 		long lastEnchantAt;
+		/** Stacks the creative screen took out of a slot; putting them back is no new item. */
+		final List<Held> held = new ArrayList<>();
+		final List<Held> unsure = new ArrayList<>();
+		final Map<String, int[]> taken = new HashMap<>();
+		long takenLast;
 
 		Tracker(ServerPlayer player) {
 			this.player = player;
 		}
+	}
+
+	private record Held(ItemStack stack, long at, int baseline) {
 	}
 
 	private static Tracker of(ServerPlayer p) {
@@ -227,23 +237,72 @@ public final class Activity {
 		suspect(t, now);
 	}
 
-	/** Enchanted item from the creative inventory (taken or dropped), with levels. */
-	public static void creativeItem(ServerPlayer p, ItemStack stack, boolean drop) {
-		if (!on() || stack.isEmpty()) {
+	/**
+	 * Enchanted item from the creative inventory (taken or dropped), with levels. The client also sends slot
+	 * packets when the player only moves items he already owns, so a stack that was just removed from a slot
+	 * or that vanishes from another slot a moment later is not counted as new.
+	 */
+	public static void creativeItem(ServerPlayer p, int slot, ItemStack stack) {
+		if (!on()) {
 			return;
 		}
+		Tracker t = of(p);
+		long now = System.currentTimeMillis();
+		t.held.removeIf(h -> now - h.at > HELD_MS);
+		ItemStack before = ItemStack.EMPTY;
+		if (slot >= 0 && slot < p.inventoryMenu.slots.size()) {
+			before = p.inventoryMenu.getSlot(slot).getItem();
+		}
+		boolean same = !before.isEmpty() && ItemStack.isSameItemSameComponents(before, stack);
+		if (!before.isEmpty() && !same) {
+			t.held.add(new Held(before.copy(), now, 0));
+			if (t.held.size() > 16) {
+				t.held.removeFirst();
+			}
+		}
+		if (stack.isEmpty() || same && stack.getCount() <= before.getCount()) {
+			return;
+		}
+		for (Iterator<Held> it = t.held.iterator(); it.hasNext();) {
+			if (ItemStack.isSameItemSameComponents(it.next().stack, stack)) {
+				it.remove();
+				return;
+			}
+		}
+		int owned = owned(p, stack);
+		if (owned > 0 && slot >= 0) {
+			// another copy exists: a move (source cleared right after) or a middle-click copy
+			t.unsure.add(new Held(stack.copy(), now + UNSURE_MS, owned));
+			return;
+		}
+		report(p, t, stack, slot < 0, now);
+	}
+
+	private static int owned(ServerPlayer p, ItemStack stack) {
+		int n = 0;
+		var inv = p.getInventory();
+		for (int i = 0; i < inv.getContainerSize(); i++) {
+			ItemStack s = inv.getItem(i);
+			if (ItemStack.isSameItemSameComponents(s, stack)) {
+				n += s.getCount();
+			}
+		}
+		return n;
+	}
+
+	private static void report(ServerPlayer p, Tracker t, ItemStack stack, boolean drop, long now) {
 		String ench = describe(stack.getEnchantments());
 		ItemEnchantments stored = stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
 		if (!stored.isEmpty()) {
 			ench += (ench.isEmpty() ? "" : "; ") + "stored " + describe(stored);
 		}
+		String item = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
 		if (ench.isEmpty()) {
+			t.taken.computeIfAbsent((drop ? "dropped " : "took ") + item, k -> new int[1])[0] += stack.getCount();
+			t.takenLast = now;
 			return;
 		}
-		Tracker t = of(p);
-		String item = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
 		String sig = (drop ? "drop " : "take ") + item + ench;
-		long now = System.currentTimeMillis();
 		boolean repeat = sig.equals(t.lastEnchantSig) && now - t.lastEnchantAt < IDLE_MS;
 		t.lastEnchantSig = sig;
 		t.lastEnchantAt = now;
@@ -290,6 +349,15 @@ public final class Activity {
 				t.noSwing++;
 				suspect(t, now);
 			}
+			for (Iterator<Held> it = t.unsure.iterator(); it.hasNext();) {
+				Held h = it.next();
+				if (now >= h.at) {
+					it.remove();
+					if (owned(t.player, h.stack) > h.baseline) {
+						report(t.player, t, h.stack, false, now);
+					}
+				}
+			}
 			if (tick % 20 == 0) {
 				flush(t, now, false);
 			}
@@ -315,6 +383,9 @@ public final class Activity {
 	private static void flush(Tracker t, long now, boolean force) {
 		if (t.buildLast != 0 && (force || now - t.buildLast >= IDLE_MS)) {
 			writeBuild(t);
+		}
+		if (t.takenLast != 0 && (force || now - t.takenLast >= IDLE_MS)) {
+			writeTaken(t);
 		}
 		if (t.suspectFirst != 0 && (force || now - t.suspectLast >= IDLE_MS || now - t.suspectFirst >= SUSPECT_MAX_MS)) {
 			writeSuspect(t);
@@ -343,6 +414,25 @@ public final class Activity {
 		t.placed.clear();
 		t.broken.clear();
 		t.buildLast = 0;
+	}
+
+	private static void writeTaken(Tracker t) {
+		Map<String, Integer> took = new HashMap<>();
+		Map<String, Integer> dropped = new HashMap<>();
+		for (var e : t.taken.entrySet()) {
+			boolean drop = e.getKey().startsWith("dropped ");
+			(drop ? dropped : took).put(e.getKey().substring(drop ? 8 : 5), e.getValue()[0]);
+		}
+		StringBuilder sb = new StringBuilder();
+		if (!took.isEmpty()) {
+			sb.append("took ").append(top(took));
+		}
+		if (!dropped.isEmpty()) {
+			sb.append(sb.length() > 0 ? "; " : "").append("dropped ").append(top(dropped));
+		}
+		Audit.publish(true, "ITEMS " + Audit.who(t.player) + " from creative menu (cheated): " + Audit.clean(sb.toString()));
+		t.taken.clear();
+		t.takenLast = 0;
 	}
 
 	private static String top(Map<String, Integer> kinds) {
