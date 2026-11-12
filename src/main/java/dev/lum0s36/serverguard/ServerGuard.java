@@ -126,6 +126,9 @@ public class ServerGuard implements ModInitializer {
 		TrustedIps.load();
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			DebugLog.guard("activity tick", () -> Activity.tick(server.getTickCount(), System.currentTimeMillis()));
+			if (server.getTickCount() % 40 == 0) {
+				DebugLog.guard("item ids", () -> ItemIds.scan(server));
+			}
 			if (server.getTickCount() % 1200 == 0) {
 				Guard.cleanup();
 			}

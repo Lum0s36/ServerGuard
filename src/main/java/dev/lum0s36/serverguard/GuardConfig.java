@@ -30,6 +30,9 @@ public final class GuardConfig {
 	/** Console-only audit log of all player commands and anomalies. Never sent to players. */
 	public boolean auditLog = true;
 
+	/** Give damageable and enchanted single items an id and log clones of it as DUPE. */
+	public boolean dupeCheck = true;
+
 	/** Verbose debug lines in serverguard.log (server root, file only). Errors are always written there. */
 	public boolean debugLog = false;
 

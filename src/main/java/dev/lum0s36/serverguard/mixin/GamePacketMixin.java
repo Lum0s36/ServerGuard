@@ -11,6 +11,7 @@ import net.minecraft.network.protocol.game.ServerboundSetCommandMinecartPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCreativeModeSlotPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.StringUtil;
 import org.spongepowered.asm.mixin.Mixin;
@@ -58,6 +59,15 @@ public abstract class GamePacketMixin {
 		DebugLog.guard("handleSetCreativeModeSlot", () -> {
 			if (serverguard$serverThread() && player.hasInfiniteMaterials()) {
 				Activity.creativeItem(player, packet.slotNum(), packet.itemStack());
+			}
+		});
+	}
+
+	@Inject(method = "tryPickItem", at = @At("HEAD"))
+	private void serverguard$pick(ItemStack stack, CallbackInfo ci) {
+		DebugLog.guard("tryPickItem", () -> {
+			if (player.hasInfiniteMaterials()) {
+				Activity.picked(player, stack);
 			}
 		});
 	}

@@ -253,7 +253,7 @@ public final class Activity {
 		if (slot >= 0 && slot < p.inventoryMenu.slots.size()) {
 			before = p.inventoryMenu.getSlot(slot).getItem();
 		}
-		boolean same = !before.isEmpty() && ItemStack.isSameItemSameComponents(before, stack);
+		boolean same = !before.isEmpty() && ItemIds.same(before, stack);
 		if (!before.isEmpty() && !same) {
 			t.held.add(new Held(before.copy(), now, 0));
 			if (t.held.size() > 16) {
@@ -264,7 +264,7 @@ public final class Activity {
 			return;
 		}
 		for (Iterator<Held> it = t.held.iterator(); it.hasNext();) {
-			if (ItemStack.isSameItemSameComponents(it.next().stack, stack)) {
+			if (ItemIds.same(it.next().stack, stack)) {
 				it.remove();
 				return;
 			}
@@ -278,12 +278,20 @@ public final class Activity {
 		report(p, t, stack, slot < 0, now);
 	}
 
+	/** Creative pick-block / pick-entity (middle click) that spawned a new item into the hand. */
+	public static void picked(ServerPlayer p, ItemStack stack) {
+		if (!on() || stack.isEmpty() || p.getInventory().findSlotMatchingItem(stack) != -1) {
+			return;
+		}
+		report(p, of(p), stack, false, System.currentTimeMillis());
+	}
+
 	private static int owned(ServerPlayer p, ItemStack stack) {
 		int n = 0;
 		var inv = p.getInventory();
 		for (int i = 0; i < inv.getContainerSize(); i++) {
 			ItemStack s = inv.getItem(i);
-			if (ItemStack.isSameItemSameComponents(s, stack)) {
+			if (ItemIds.same(s, stack)) {
 				n += s.getCount();
 			}
 		}
