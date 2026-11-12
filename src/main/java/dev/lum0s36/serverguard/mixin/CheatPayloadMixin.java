@@ -21,6 +21,9 @@ public abstract class CheatPayloadMixin {
 		ServerGamePacketListenerImpl self = (ServerGamePacketListenerImpl) (Object) this;
 		DebugLog.guard("cheat payload", () -> {
 			var id = packet.payload().type().id();
+			if ("jei".equals(id.getNamespace())) {
+				DebugLog.debug("JEI payload " + id + " from " + self.player.getGameProfile().name());
+			}
 			if (Activity.isJeiCheat(id)) {
 				self.player.level().getServer().execute(() -> DebugLog.guard("cheat payload log", () -> Activity.jeiCheat(self.player, packet.payload())));
 			}
