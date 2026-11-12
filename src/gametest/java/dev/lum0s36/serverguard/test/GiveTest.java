@@ -34,6 +34,8 @@ public final class GiveTest implements FabricClientGameTest {
 
 	static {
 		PayloadTypeRegistry.serverboundPlay().register(JeiGive.TYPE, JeiGive.CODEC);
+		// like JEI: a receiver makes the Fabric API cancel the vanilla handler and re-run it on the server thread
+		net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.registerGlobalReceiver(JeiGive.TYPE, (payload, context) -> { });
 	}
 
 	@SuppressWarnings("unchecked")

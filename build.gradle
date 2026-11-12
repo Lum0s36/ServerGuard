@@ -25,6 +25,12 @@ fabricApi {
 	}
 }
 
+// JeiGiveTest compiles against the JEI jar, so it only exists in the source set when -PextraMods is given
+sourceSets.matching { it.name == 'gametest' }.configureEach {
+	if (!project.hasProperty('extraMods')) {
+		java.exclude '**/JeiGiveTest.java'
+	}
+}
 // ./gradlew runClientGameTest -PgametestOnly=MenuTest runs just that one client gametest
 tasks.matching { it.name == 'processGametestResources' }.configureEach {
 	if (project.hasProperty('gametestOnly')) {
@@ -40,6 +46,14 @@ dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// extra mods in the gametest run, e.g. -PextraMods=C:/jei.jar (JeiGiveTest needs the JEI jar)
+	if (project.hasProperty('extraMods')) {
+		project.property('extraMods').toString().split(',').each {
+			localRuntime files(it)
+			gametestCompileOnly files(it)
+		}
+	}
 }
 
 processResources {
