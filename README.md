@@ -78,6 +78,15 @@ Made with `/serverguard admin add` from the console or by editing `config/server
 
 Use UUIDs (names only work in online mode). The file is read at start and by `/serverguard admin reload`.
 
+Console Commands (server-console access required):
+
+| Command | Rule |
+|---------|------|
+| `/serverguard admin add <UUID or Name>` | Promotes the specified player as ADMIN. Treat with care |
+| `/serverguard admin remove <UUID or Name>` | Removes ADMIN priviledges |
+| `/serverguard admin list` | ADMIN List. Console and ADMINs only |
+| `/serverguard admin reload` | Refreshes in case the file has been edited manually |
+
 Menu: nobody can act on themselves; Ban IP refuses an IP that is also yours. Vanilla decides where the pause-menu entry sits.
 
 ## Configuration
