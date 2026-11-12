@@ -46,6 +46,13 @@ public class ServerGuard implements ModInitializer {
 	 * `/serverguard admin add|remove <uuid or name>`: console, rcon and admins only (the command is not even
 	 * suggested to anybody else). No feedback goes to operators; the change is announced to the console and admins.
 	 */
+	private static int setLog(net.minecraft.server.level.ServerPlayer p, boolean on) {
+		LogPrefs.set(p, on);
+		Audit.event(p, "switched the chat log " + (on ? "on" : "off"));
+		p.sendSystemMessage(Lang.c(p, on ? "log.on" : "log.off"));
+		return 1;
+	}
+
 	private static int setAdmin(CommandContext<CommandSourceStack> c, boolean add) throws CommandSyntaxException {
 		CommandSourceStack src = c.getSource();
 		MinecraftServer server = src.getServer();
@@ -114,6 +121,7 @@ public class ServerGuard implements ModInitializer {
 		});
 		GuardConfig.load();
 		Admins.load();
+		LogPrefs.load();
 		Roster.load();
 		TrustedIps.load();
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -137,6 +145,10 @@ public class ServerGuard implements ModInitializer {
 				Menu.open(c.getSource().getPlayerOrException());
 				return 1;
 			}))
+			.then(Commands.literal("log").requires(src -> src.getPlayer() != null && Admins.isAdmin(src.getPlayer()))
+				.executes(c -> setLog(c.getSource().getPlayerOrException(), LogPrefs.off(c.getSource().getPlayerOrException().getUUID())))
+				.then(Commands.literal("on").executes(c -> setLog(c.getSource().getPlayerOrException(), true)))
+				.then(Commands.literal("off").executes(c -> setLog(c.getSource().getPlayerOrException(), false))))
 			.then(Commands.literal("admin").requires(Access::unrestricted)
 				.then(Commands.literal("list").executes(c -> {
 					java.util.List<String> all = Admins.entries();

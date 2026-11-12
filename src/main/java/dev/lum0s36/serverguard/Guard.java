@@ -182,12 +182,7 @@ public final class Guard {
 			return;
 		}
 		s.execute(() -> {
-			Component text = Component.literal("[ServerGuard] " + msg).withStyle(ChatFormatting.GOLD);
-			for (var p : s.getPlayerList().getPlayers()) {
-				if (Access.seesLog(p)) {
-					p.sendSystemMessage(text);
-				}
-			}
+			Audit.deliver(s, "ServerGuard", msg, ChatFormatting.GOLD);
 		});
 	}
 

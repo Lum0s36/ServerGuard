@@ -10,7 +10,7 @@ Fabric mod for **Minecraft 26.3**. **Server only, no client mod**: install it on
 - **Unlisted logins:** a login with a non-whitelisted name puts the IP on the vanilla IP ban list. IPs that logged in as a whitelisted player are trusted for `trustDays` and never banned or throttled (LAN and `exemptIps` too).
 - **Flood protection:** per-IP rate limit for logins and pings, temp blocks that double per strike, IP ban after `strikesBeforeBan`, global lockdown (trusted IPs only) above `lockdownPerSecond`.
 - **Pause-menu entry (no client mod):** vanilla dialogs sent by the server, for operators and admins, in German or English by client language. Operators 1-2: player list. Operator 3: plus name ban list. Operator 4 and admins: plus Kick, Ban (with duration) and unban. IP bans and Ban IP are admin-only. Every click is checked again on the server and logged.
-- **Admin (operator level 5):** listed in `config/serverguard-admins.json`. Has every permission like the console, uses the whole menu and receives the audit log in chat (`[SG]`).
+- **Admin (operator level 5):** listed in `config/serverguard-admins.json`. Has every permission like the console, uses the whole menu and receives the audit log in chat (`[SG]`), which each admin can switch off for themselves.
 - **Admins are hidden from operators 1-4:** shown as an ordinary level 4 operator, no command broadcast, `/deop` answers like for a non-operator.
 - **Deop, kick and ban only downwards.** Exception: an operator 4 may kick (not ban) an admin. Admins and the console are unrestricted.
 - **Audit log (console and admin chat only):** every player command with name, UUID, IP, level and position (`[REJECTED]` if refused), `ALERT` for command block edits and illegal characters. Switch off with `auditLog`.
@@ -45,6 +45,7 @@ The server needs `white-list=true`, otherwise nobody counts as unlisted.
 | `/serverguard status` | gamemaster (operator 2+), admins | Tracked and trusted IPs, dropped connections, flood blocks, bans, lockdown state |
 | `/serverguard testmode on\|off` | gamemaster, admins | Guard loopback/LAN too (runtime only, max 15 min). Off pardons IPs banned during the test. Used by the test script |
 | `/serverguard reset` | gamemaster, admins | Clears all temp blocks and the lockdown (bans stay) |
+| `/serverguard log [on\|off]` | admins | Hides or shows the audit log in your own chat (toggle without argument; also a button in the menu, saved in `config/serverguard-logoff.json`). Switching on shows what was missed (last 500 lines kept). The console always logs |
 | `/serverguard admin add <uuid or name>` | console, rcon, admins | Makes a player an admin (writes `config/serverguard-admins.json`). A name works for players who have been on the server |
 | `/serverguard admin remove <uuid or name>` | console, rcon, admins | Takes the admin role away |
 | `/serverguard admin list` | console, rcon, admins | Lists the entries of the admin file |

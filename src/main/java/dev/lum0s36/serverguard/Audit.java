@@ -1,6 +1,7 @@
 package dev.lum0s36.serverguard;
 
 import com.mojang.brigadier.ParseResults;
+import java.util.ArrayDeque;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.chat.Component;
@@ -65,14 +66,49 @@ public final class Audit {
 		if (s == null) {
 			return;
 		}
-		Component text = Component.literal("[SG] " + line).withStyle(ChatFormatting.GRAY);
-		s.execute(() -> {
-			for (ServerPlayer p : s.getPlayerList().getPlayers()) {
-				if (Access.seesLog(p)) {
-					p.sendSystemMessage(text);
-				}
+		s.execute(() -> deliver(s, "SG", line, ChatFormatting.GRAY));
+	}
+
+	/** One line for the admin chat. */
+	private record Line(long seq, long time, String tag, String msg, ChatFormatting color) {
+	}
+
+	private static final int KEEP = 500;
+	private static final ArrayDeque<Line> BUFFER = new ArrayDeque<>();
+	private static long seq;
+
+	/** Position in the line buffer; lines after it are the ones an admin missed. */
+	public static synchronized long mark() {
+		return seq;
+	}
+
+	/**
+	 * Server thread: every audit line is kept for a while and sent to the admins whose chat log is on. The
+	 * others get what they missed when they switch it on again ({@link #replay}).
+	 */
+	public static void deliver(MinecraftServer s, String tag, String msg, ChatFormatting color) {
+		synchronized (Audit.class) {
+			BUFFER.addLast(new Line(++seq, System.currentTimeMillis(), tag, msg, color));
+			if (BUFFER.size() > KEEP) {
+				BUFFER.removeFirst();
 			}
-		});
+		}
+		Component text = Component.literal("[" + tag + "] " + msg).withStyle(color);
+		for (ServerPlayer p : s.getPlayerList().getPlayers()) {
+			if (Access.seesLog(p)) {
+				p.sendSystemMessage(text);
+			}
+		}
+	}
+
+	/** Shows an admin the lines since {@code since} (with time) that the hidden log kept back. */
+	public static synchronized void replay(ServerPlayer p, long since) {
+		for (Line l : BUFFER) {
+			if (l.seq > since) {
+				String time = new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(new java.util.Date(l.time));
+				p.sendSystemMessage(Component.literal("[" + l.tag + " " + time + "] " + l.msg).withStyle(l.color));
+			}
+		}
 	}
 
 	/** No control characters (log forging), bounded length. */

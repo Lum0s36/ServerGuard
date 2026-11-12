@@ -29,7 +29,7 @@ public abstract class CommandSourceMixin {
 		var rules = self.getLevel().getGameRules();
 		if (rules.get(GameRules.SEND_COMMAND_FEEDBACK)) {
 			for (ServerPlayer p : self.getServer().getPlayerList().getPlayers()) {
-				if (p != self.getEntity() && Access.seesLog(p)) {
+				if (p != self.getEntity() && dev.lum0s36.serverguard.Admins.isAdmin(p)) {
 					p.sendSystemMessage(broadcast);
 				}
 			}

@@ -21,6 +21,11 @@
 			"label": "Players / Spieler",
 			"width": 200,
 			"action": { "type": "minecraft:custom", "id": "serverguard:players" }
+		},
+		{
+			"label": "Chat log / Chat-Log",
+			"width": 200,
+			"action": { "type": "minecraft:custom", "id": "serverguard:log" }
 		}
 	]
 }

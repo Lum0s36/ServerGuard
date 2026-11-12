@@ -52,9 +52,9 @@ public final class Access {
 		return tier(p) >= 1;
 	}
 
-	/** The server log in chat: admins only, an operator of level 4 does not get it. */
+	/** The server log in chat: admins only (unless they switched it off), an operator of level 4 does not get it. */
 	public static boolean seesLog(ServerPlayer p) {
-		return Admins.isAdmin(p);
+		return Admins.isAdmin(p) && !LogPrefs.off(p.getUUID());
 	}
 
 	/** True for commands of an admin (also after `/execute as`) and of the server console. */

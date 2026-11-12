@@ -168,6 +168,9 @@ public final class Menu {
 			actions.add(button(Lang.c(p, "menu.name_bans"), 200, "name_bans", null));
 		}
 		actions.add(button(Lang.c(p, "menu.players"), 200, "players", null));
+		if (Admins.isAdmin(p)) {
+			actions.add(button(Lang.c(p, LogPrefs.off(p.getUUID()) ? "menu.log_off" : "menu.log_on"), 200, "log", null));
+		}
 		show(p, new MultiActionDialog(common(Component.literal(Lang.get(p, "menu.title")), List.of(), List.of()), actions, Optional.empty(), 1));
 	}
 
@@ -478,12 +481,13 @@ public final class Menu {
 		int need = switch (id.getPath()) {
 			case "menu", "players", "player" -> 1;
 			case "ip_bans", "name_bans" -> 2;
+			case "log" -> 3;
 			case "unban", "do_unban", "kick", "ban", "ban_ip", "do_ban", "do_ban_ip" -> 3;
 			default -> 99;
 		};
 		CompoundTag t = payload.filter(CompoundTag.class::isInstance).map(CompoundTag.class::cast).orElseGet(CompoundTag::new);
 		String path = id.getPath();
-		boolean ipOnly = path.equals("ip_bans") || path.equals("ban_ip") || path.equals("do_ban_ip")
+		boolean ipOnly = path.equals("ip_bans") || path.equals("log") || path.equals("ban_ip") || path.equals("do_ban_ip")
 			|| (path.equals("unban") || path.equals("do_unban")) && t.getStringOr("kind", "").equals("ip");
 		if (Access.tier(p) < need || ipOnly && !Admins.isAdmin(p)) {
 			Audit.event(p, "sent ServerGuard menu click above their rights: " + id);
@@ -499,6 +503,11 @@ public final class Menu {
 			case "unban" -> confirmUnban(p, t, page);
 			case "do_unban" -> doUnban(p, t, page);
 			case "players" -> players(p, page);
+			case "log" -> {
+				LogPrefs.set(p, LogPrefs.off(p.getUUID()));
+				Audit.event(p, "switched the chat log " + (LogPrefs.off(p.getUUID()) ? "off" : "on"));
+				open(p);
+			}
 			case "player" -> {
 				Roster.Row r = find(p, t.getStringOr("id", ""));
 				if (r == null) {
