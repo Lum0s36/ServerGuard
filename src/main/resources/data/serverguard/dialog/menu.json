@@ -8,6 +8,11 @@
 	"columns": 1,
 	"actions": [
 		{
+			"label": "Search / Suche",
+			"width": 200,
+			"action": { "type": "minecraft:custom", "id": "serverguard:search_form" }
+		},
+		{
 			"label": "IP-Bans",
 			"width": 200,
 			"action": { "type": "minecraft:custom", "id": "serverguard:ip_bans" }
@@ -18,9 +23,19 @@
 			"action": { "type": "minecraft:custom", "id": "serverguard:name_bans" }
 		},
 		{
+			"label": "Whitelist",
+			"width": 200,
+			"action": { "type": "minecraft:custom", "id": "serverguard:whitelist" }
+		},
+		{
 			"label": "Players / Spieler",
 			"width": 200,
 			"action": { "type": "minecraft:custom", "id": "serverguard:players" }
+		},
+		{
+			"label": "Grim anti-cheat",
+			"width": 200,
+			"action": { "type": "minecraft:custom", "id": "serverguard:grim" }
 		},
 		{
 			"label": "Chat log / Chat-Log",

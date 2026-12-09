@@ -8,6 +8,14 @@ group = project.maven_group
 base { archivesName = project.archives_base_name }
 
 loom {
+	// ./gradlew runServer -PserverRunDir=build/run/liveServer keeps a scratch server apart from run/ (Grim runs on the server only)
+	if (project.hasProperty('serverRunDir')) {
+		runs {
+			server {
+				runDir project.property('serverRunDir')
+			}
+		}
+	}
 	mods {
 		serverguard {
 			sourceSet sourceSets.main
@@ -25,9 +33,10 @@ fabricApi {
 	}
 }
 
-// JeiGiveTest compiles against the JEI jar, so it only exists in the source set when -PextraMods is given
+// JeiGiveTest compiles against the JEI jar, so it only exists in the source set when -PextraMods names it
 sourceSets.matching { it.name == 'gametest' }.configureEach {
-	if (!project.hasProperty('extraMods')) {
+	def extra = project.hasProperty('extraMods') ? project.property('extraMods').toString().toLowerCase() : ''
+	if (!extra.contains('jei')) {
 		java.exclude '**/JeiGiveTest.java'
 	}
 }
@@ -42,10 +51,21 @@ tasks.matching { it.name == 'processGametestResources' }.configureEach {
 	}
 }
 
+repositories {
+	// GrimAPI: Grim Anticheat is an optional soft dependency (GrimLink), never bundled
+	maven {
+		name = 'grimacSnapshots'
+		url = 'https://repo.grim.ac/snapshots'
+		content { includeGroup 'ac.grim.grimac' }
+	}
+}
+
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	compileOnly "ac.grim.grimac:GrimAPI:${project.grim_api_version}"
+	compileOnly 'org.jetbrains:annotations:26.0.2'
 
 	// extra mods in the gametest run, e.g. -PextraMods=C:/jei.jar (JeiGiveTest needs the JEI jar)
 	if (project.hasProperty('extraMods')) {

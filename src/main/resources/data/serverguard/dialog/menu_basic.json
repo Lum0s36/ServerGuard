@@ -8,6 +8,11 @@
 	"columns": 1,
 	"actions": [
 		{
+			"label": "Search / Suche",
+			"width": 200,
+			"action": { "type": "minecraft:custom", "id": "serverguard:search_form" }
+		},
+		{
 			"label": "Players / Spieler",
 			"width": 200,
 			"action": { "type": "minecraft:custom", "id": "serverguard:players" }

@@ -2,6 +2,7 @@ package dev.lum0s36.serverguard;
 
 import java.nio.file.Files;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.permission.v1.PermissionContext;
@@ -53,6 +54,21 @@ public class ServerGuard implements ModInitializer {
 		return 1;
 	}
 
+	private static int setGrimMode(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+		String arg = StringArgumentType.getString(c, "mode").toUpperCase(java.util.Locale.ROOT);
+		Punish.Mode mode;
+		try {
+			mode = Punish.Mode.valueOf(arg);
+		} catch (IllegalArgumentException e) {
+			throw new SimpleCommandExceptionType(Component.literal("Unknown mode '" + arg.toLowerCase(java.util.Locale.ROOT) + "': log, warn or ban")).create();
+		}
+		GuardConfig.get().grimMode = mode.name();
+		GuardConfig.save();
+		Audit.publish(false, "GRIM mode set to " + mode + " by " + c.getSource().getTextName());
+		c.getSource().sendSuccess(() -> Component.literal("Grim mode: " + mode), false);
+		return 1;
+	}
+
 	private static int setAdmin(CommandContext<CommandSourceStack> c, boolean add) throws CommandSyntaxException {
 		CommandSourceStack src = c.getSource();
 		MinecraftServer server = src.getServer();
@@ -83,9 +99,17 @@ public class ServerGuard implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
-		ServerLifecycleEvents.SERVER_STARTED.register(s -> server = s);
+		ServerLifecycleEvents.SERVER_STARTED.register(s -> {
+			server = s;
+			if (FabricLoader.getInstance().isModLoaded("grimac")) {
+				GrimLink.init();
+			}
+		});
 		ServerLifecycleEvents.SERVER_STOPPING.register(s -> {
 			DebugLog.guard("flush", Activity::flushAll);
+			if (FabricLoader.getInstance().isModLoaded("grimac")) {
+				DebugLog.guard("grim flush", () -> GrimLink.flushAll(s));
+			}
 			if (Guard.testMode()) {
 				Guard.setTestMode(s, false);
 			}
@@ -103,6 +127,7 @@ public class ServerGuard implements ModInitializer {
 		ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((s, resources, success) -> DebugLog.guard("reload", () -> Menu.syncTags(s, true)));
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, s) -> DebugLog.guard("disconnect", () -> {
 			Activity.leave(handler.getPlayer());
+			Punish.forget(handler.getPlayer().getUUID());
 			Roster.seen(handler.getPlayer());
 		}));
 		// mods that use the Fabric permission API: an admin has every permission
@@ -133,6 +158,9 @@ public class ServerGuard implements ModInitializer {
 				Guard.cleanup();
 			}
 			if (server.getTickCount() % 20 == 0) {
+				if (FabricLoader.getInstance().isModLoaded("grimac")) {
+					DebugLog.guard("grim tick", () -> GrimLink.tick(server));
+				}
 				// test script trigger: file present = test mode on
 				DebugLog.guard("menu tags", () -> Menu.syncTags(server, false));
 				boolean flag = Files.exists(Guard.testFlag());
@@ -152,6 +180,13 @@ public class ServerGuard implements ModInitializer {
 				.executes(c -> setLog(c.getSource().getPlayerOrException(), LogPrefs.off(c.getSource().getPlayerOrException().getUUID())))
 				.then(Commands.literal("on").executes(c -> setLog(c.getSource().getPlayerOrException(), true)))
 				.then(Commands.literal("off").executes(c -> setLog(c.getSource().getPlayerOrException(), false))))
+			.then(Commands.literal("grim").requires(Access::unrestricted)
+				.executes(c -> {
+					c.getSource().sendSuccess(() -> Component.literal("Grim mode: " + Punish.mode()), false);
+					return 1;
+				})
+				.then(Commands.argument("mode", StringArgumentType.word()).suggests((c, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(java.util.List.of("log", "warn", "ban"), b))
+					.executes(c -> setGrimMode(c))))
 			.then(Commands.literal("admin").requires(Access::unrestricted)
 				.then(Commands.literal("list").executes(c -> {
 					java.util.List<String> all = Admins.entries();

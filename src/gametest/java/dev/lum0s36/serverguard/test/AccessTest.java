@@ -171,10 +171,11 @@ public final class AccessTest implements FabricClientGameTest {
 				click(ctx, "Players");
 				ctx.takeScreenshot("player_admin_hidden");
 				check(find(ctx, "Alice [OP 4]") != null && find(ctx, "ADMIN") == null, "an operator sees an admin only as an ordinary operator of level 4");
-				ctx.getInput().pressKey(InputConstants.KEY_ESCAPE);
-				ctx.waitTicks(5);
-				ctx.getInput().pressKey(InputConstants.KEY_ESCAPE);
-				ctx.waitTicks(5);
+				// ESC in a sub-list is its Back button, so leave every dialog and the pause menu
+				while (ctx.computeOnClient(mc -> mc.gui.screen() != null)) {
+					ctx.getInput().pressKey(InputConstants.KEY_ESCAPE);
+					ctx.waitTicks(5);
+				}
 
 				// 5. admin without operator rights: entry, log in chat
 				try {
@@ -196,6 +197,24 @@ public final class AccessTest implements FabricClientGameTest {
 				System.out.println("[ACCESSTEST] admin chat: " + adminChat.replace('\n', '|'));
 				check(adminChat.contains("[SG]") && adminChat.contains("CMD"), "an admin must receive the server log in chat");
 				ctx.takeScreenshot("admin_chat");
+
+				// 6. only an admin gets the rank buttons: OP 1-4, ADMIN, Deop on the details of a player
+				ctx.getInput().pressKey(InputConstants.KEY_ESCAPE);
+				ctx.waitTicks(5);
+				click(ctx, "ServerGuard");
+				click(ctx, "Players");
+				click(ctx, "Alice");
+				ctx.getInput().setCursorPos(ctx.computeOnClient(mc -> mc.getWindow().getWidth() / 2), ctx.computeOnClient(mc -> mc.getWindow().getHeight() / 2));
+				ctx.waitTicks(2);
+				ctx.getInput().scroll(-20);
+				ctx.waitTicks(5);
+				ctx.takeScreenshot("admin_rank_buttons");
+				check(find(ctx, "OP 1") != null && find(ctx, "ADMIN") != null, "an admin must see the rank buttons");
+				click(ctx, "OP 2");
+				click(ctx, "OK");
+				int level = server.computeOnServer(s -> s.getPlayerList().getOps().get(alice).permissions().level().id());
+				check(level == 2, "OP 2 must make Alice operator level 2");
+				ctx.takeScreenshot("admin_rank_done");
 				System.out.println("[ACCESSTEST] done");
 			}
 		}
