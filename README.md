@@ -1,4 +1,5 @@
 # ServerGuard
+WIP: GRIM integration incomplete (should be FALSE/OFF by default), thus inaccurate. Should not be used if not for testing purposes.
 ## Server-Side Only
 ## YOUR MATES WILL BE IP-BANNED IF NOT WHITELISTED!
 Server-side protection against login spam and connection floods on a whitelisted Minecraft server.
