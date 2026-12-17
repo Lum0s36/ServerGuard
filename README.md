@@ -152,4 +152,4 @@ Please open an issue on the [issue tracker](../../issues) and include your Minec
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). Third-party components and their licenses: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
